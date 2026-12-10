@@ -50,7 +50,7 @@ const LogoutModal: React.FC<LogoutModalProps> = ({ visible, onConfirm, onCancel 
   const bottomPadding = Math.max(insets.bottom + 16, 28);
 
   return (
-    <Modal transparent visible={visible} animationType="none" statusBarTranslucent>
+    <Modal transparent visible={visible} animationType="none" statusBarTranslucent onRequestClose={onCancel}>
       <TouchableWithoutFeedback onPress={onCancel}>
         <Animated.View style={[styles.overlay, { opacity: fadeAnim }]}>
           <TouchableWithoutFeedback>

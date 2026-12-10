@@ -24,8 +24,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [dispatch]);
 
   useEffect(() => {
-    setSystemScheme(Appearance.getColorScheme() ?? 'light');
-
     const subscription = Appearance.addChangeListener(({ colorScheme }) => {
       setSystemScheme(colorScheme ?? 'light');
     });

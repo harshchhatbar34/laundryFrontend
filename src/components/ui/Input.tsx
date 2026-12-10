@@ -33,6 +33,8 @@ export interface InputProps {
   secureTextEntry?: boolean;
   keyboardType?: KeyboardTypeOptions;
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  autoCorrect?: boolean;
+  spellCheck?: boolean;
   multiline?: boolean;
   numberOfLines?: number;
   maxLength?: number;
@@ -58,6 +60,8 @@ const Input: React.FC<InputProps> = ({
   secureTextEntry = false,
   keyboardType = 'default',
   autoCapitalize = 'sentences',
+  autoCorrect = false,
+  spellCheck = false,
   multiline = false,
   numberOfLines = 1,
   maxLength,
@@ -186,6 +190,8 @@ const Input: React.FC<InputProps> = ({
               secureTextEntry={secureTextEntry && !showPassword}
               keyboardType={keyboardType}
               autoCapitalize={autoCapitalize}
+              autoCorrect={autoCorrect}
+              spellCheck={spellCheck}
               multiline={multiline}
               numberOfLines={numberOfLines}
               maxLength={maxLength}

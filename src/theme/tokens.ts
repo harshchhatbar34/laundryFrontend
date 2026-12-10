@@ -2,28 +2,28 @@
 
 export const tokens = {
   colors: {
-    // Primary & Core Brand (Ocean & Sky)
-    deepNavy: '#0284C7',
+    // Primary & Core Brand (Ocean Breeze)
+    deepNavy: '#06B5D4',
     deepNavyLight: '#38BDF8',
-    deepNavyDark: '#0369A1',
+    deepNavyDark: '#0891B2',
 
-    solarGold: '#0284C7',
-    solarGoldAccent: '#06B6D4',
-    solarGoldLight: '#E0F2FE',
-    solarGoldDark: '#0369A1',
+    solarGold: '#06B5D4',
+    solarGoldAccent: '#38BDF8',
+    solarGoldLight: 'rgba(6, 181, 212, 0.08)',
+    solarGoldDark: '#0891B2',
 
-    electricBlue: '#0284C7',
+    electricBlue: '#06B5D4',
     electricBlueLight: '#38BDF8',
-    electricBlueDark: '#0369A1',
+    electricBlueDark: '#0891B2',
 
-    trustTeal: '#10B981',
-    trustTealLight: '#34D399',
-    trustTealDark: '#059669',
+    trustTeal: '#22C55E',
+    trustTealLight: '#A7F3D0',
+    trustTealDark: '#16A34A',
 
     // Surfaces & Canvas
     white: '#FFFFFF',
     backgroundLight: '#F8FAFC',
-    backgroundDark: '#0B1426',
+    backgroundDark: '#071923',
 
     // Borders & Dividers
     border: '#E2E8F0',

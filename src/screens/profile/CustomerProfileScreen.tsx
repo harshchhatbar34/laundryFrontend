@@ -8,17 +8,19 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
+  Share,
 } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 
 import { useTheme } from '../../theme/ThemeContext';
 import { RootState } from '../../store';
 import { logout, updateUser } from '../../store/slices/authSlice';
 import { showToast } from '../../store/slices/uiSlice';
-import { updateProfile, getAddresses } from '../../api/user';
+import { updateProfile, getAddresses, getWallet } from '../../api/user';
 
 import ScreenWrapper from '../../components/ui/ScreenWrapper';
 import Header from '../../components/ui/Header';
@@ -48,7 +50,7 @@ interface Address {
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-const AVATAR_COLORS = ['#6366F1', '#8B5CF6', '#EC4899', '#10B981', '#F59E0B'];
+const AVATAR_COLORS = ['#06B5D4', '#38BDF8', '#A7F3D0', '#22C55E', '#0891B2'];
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -179,7 +181,13 @@ export default function CustomerProfileScreen({ navigation }: Props) {
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [loadingAddr, setLoadingAddr] = useState(false);
 
-  // Load addresses whenever screen focuses — cache-first approach
+  // Wallet & Referral
+  const [walletBalance, setWalletBalance] = useState<number>(user?.walletBalance || 0);
+  const [referralCode, setReferralCode] = useState<string>(user?.referralCode || '');
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [showWalletLogs, setShowWalletLogs] = useState(false);
+
+  // Load addresses & wallet whenever screen focuses — cache-first approach
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
@@ -209,14 +217,55 @@ export default function CustomerProfileScreen({ navigation }: Props) {
           if (!cancelled && !silent) setLoadingAddr(false);
         }
       };
+
+      const fetchWallet = async () => {
+        try {
+          const res = await getWallet();
+          if (!cancelled && res?.data) {
+            setWalletBalance(res.data.walletBalance ?? 0);
+            if (res.data.referralCode) setReferralCode(res.data.referralCode);
+            if (Array.isArray(res.data.transactions)) setTransactions(res.data.transactions);
+          }
+        } catch {
+          // silently ignore
+        }
+      };
+
       // Cache-first: if addresses already loaded, fetch silently in background
       const isFirstLoad = addresses.length === 0;
       fetchAddresses(!isFirstLoad);
+      fetchWallet();
       return () => {
         cancelled = true;
       };
     }, [addresses.length])
   );
+
+  const activeReferralCode = referralCode || user?.referralCode || (user?._id ? user._id.slice(-6).toUpperCase() : '');
+  const referralLink = activeReferralCode ? `https://laundrywala.in/invite?ref=${activeReferralCode}` : '';
+
+  const handleCopyReferral = async () => {
+    if (!referralLink) return;
+    try {
+      await Clipboard.setStringAsync(referralLink);
+      dispatch(showToast({ message: 'Referral link copied to clipboard!', type: 'success' }) as any);
+    } catch {
+      dispatch(showToast({ message: 'Failed to copy link.', type: 'error' }) as any);
+    }
+  };
+
+  const handleShareReferral = async () => {
+    if (!referralLink) return;
+    try {
+      await Share.share({
+        title: 'Invite to LaundryWala',
+        message: `Join LaundryWala and get ₹50 off on your first order! Use my referral link: ${referralLink}`,
+        url: referralLink,
+      });
+    } catch {
+      // User dismissed share sheet
+    }
+  };
 
   // ── Derived values ──────────────────────────────────────────────────────────
 
@@ -306,7 +355,7 @@ export default function CustomerProfileScreen({ navigation }: Props) {
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statItem}>
-            <View style={[styles.statusDot, { backgroundColor: isActive ? '#34D399' : '#FB7185' }]} />
+            <View style={[styles.statusDot, { backgroundColor: isActive ? '#22C55E' : '#EF4444' }]} />
             <Text style={styles.statLabel}>{isActive ? 'Active' : 'Inactive'}</Text>
           </View>
           <View style={styles.statDivider} />
@@ -397,13 +446,199 @@ export default function CustomerProfileScreen({ navigation }: Props) {
           </Card>
         </FadeSlideIn>
 
+        {/* ── Wallet & Referral Program Card ──────────────────────────────── */}
+        <FadeSlideIn delay={40} style={styles.fadeSlide}>
+          <Card variant="elevated" padding="none" style={styles.card}>
+            <View style={styles.cardInner}>
+              <SectionHeader
+                icon="wallet-outline"
+                iconBg={theme.colors.primary}
+                title="Wallet & Referral Credits"
+                subtitle="Use credits to pay for orders"
+              />
+
+              <View style={styles.divider} />
+
+              {/* Wallet Balance Hero Box */}
+              <LinearGradient
+                colors={(theme.gradients.ocean || ['#0284C7', '#0EA5E9', '#06B6D4']) as any}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.walletHeroBox}
+              >
+                <View>
+                  <Text style={styles.walletHeroLabel}>Available Balance</Text>
+                  <Text style={styles.walletHeroAmount}>₹{walletBalance}</Text>
+                </View>
+              </LinearGradient>
+
+              {/* Referral Link Box */}
+              {Boolean(referralLink) ? (
+                <View style={[styles.referralBox, { backgroundColor: theme.colors.surfaceVariant || '#F8FAFC', borderColor: theme.colors.border }]}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.5, fontWeight: '700' }]}>
+                      Your Referral Link
+                    </Text>
+                    <Text
+                      style={[styles.referralLinkText, { color: theme.colors.primary }]}
+                      numberOfLines={1}
+                      ellipsizeMode="middle"
+                    >
+                      {referralLink}
+                    </Text>
+                  </View>
+                  <View style={styles.referralBtnGroup}>
+                    <TouchableOpacity
+                      onPress={handleShareReferral}
+                      style={[styles.shareBtn, { backgroundColor: theme.colors.primary }]}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons name="share-social-outline" size={15} color="#fff" />
+                      <Text style={styles.shareBtnText}>Share</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={handleCopyReferral}
+                      style={[styles.copyBtn, { backgroundColor: theme.colors.primaryBg, borderColor: theme.colors.primary, borderWidth: 1 }]}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons name="copy-outline" size={14} color={theme.colors.primary} />
+                      <Text style={[styles.copyBtnText, { color: theme.colors.primary }]}>Copy</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : null}
+
+              {/* Referral Info Description */}
+              <View style={[styles.infoCallout, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
+                <Ionicons name="gift-outline" size={16} color={theme.colors.primary} style={{ marginTop: 2 }} />
+                <Text style={[styles.infoCalloutText, { color: theme.colors.textSecondary }]}>
+                  Share your referral link! When friends join, you get flat credits. Plus, earn 1% cashback on all their orders!
+                </Text>
+              </View>
+
+              {/* Dropdown Toggle for Credit History */}
+              <TouchableOpacity
+                onPress={() => setShowWalletLogs((v) => !v)}
+                style={[
+                  styles.dropdownToggle,
+                  { borderTopWidth: 1, borderTopColor: theme.colors.divider }
+                ]}
+                activeOpacity={0.7}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Ionicons name="receipt-outline" size={18} color={theme.colors.primary} />
+                  <Text style={[styles.dropdownTitle, { color: theme.colors.textPrimary }]}>
+                    Credit & Referral History
+                  </Text>
+                  {Boolean(transactions.length > 0) ? (
+                    <View style={[styles.countBadge, { backgroundColor: theme.colors.primaryBg }]}>
+                      <Text style={[styles.countBadgeText, { color: theme.colors.primary }]}>{transactions.length}</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Ionicons
+                  name={showWalletLogs ? 'chevron-up' : 'chevron-down'}
+                  size={18}
+                  color={theme.colors.textSecondary}
+                />
+              </TouchableOpacity>
+
+              {/* Collapsible Dropdown Content */}
+              {Boolean(showWalletLogs) ? (
+                <View style={styles.transactionsList}>
+                  {transactions.length === 0 ? (
+                    <View style={styles.emptyTransactions}>
+                      <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
+                        No credit activity yet. Share your referral link to earn credits!
+                      </Text>
+                    </View>
+                  ) : (
+                    transactions.map((tx, idx) => {
+                      const isCredit = tx.type === 'credit';
+                      const fromUserName = tx.fromUser?.name || tx.fromUser?.email;
+                      let label = tx.description;
+                      if (!label) {
+                        if (tx.reason === 'referral_signup') {
+                          label = fromUserName ? `Referral Bonus (from ${fromUserName})` : 'Referral Bonus';
+                        } else if (tx.reason === 'referral_order_commission') {
+                          label = fromUserName ? `1% Cashback (${fromUserName}'s order)` : '1% Order Cashback';
+                        } else if (tx.reason === 'order_payment') {
+                          label = 'Order Payment';
+                        } else {
+                          label = tx.reason;
+                        }
+                      }
+                      return (
+                        <View
+                          key={tx._id || idx}
+                          style={[
+                            styles.txRow,
+                            idx < transactions.length - 1 && { borderBottomWidth: 1, borderBottomColor: theme.colors.divider },
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.txIconBg,
+                              { backgroundColor: isCredit ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)' },
+                            ]}
+                          >
+                            <Ionicons
+                              name={isCredit ? 'arrow-down' : 'arrow-up'}
+                              size={15}
+                              color={isCredit ? '#22C55E' : '#EF4444'}
+                            />
+                          </View>
+                          <View style={{ flex: 1, marginHorizontal: 10 }}>
+                            <Text
+                              style={[theme.typography.bodySmall, { color: theme.colors.textPrimary, fontWeight: '600' }]}
+                              numberOfLines={1}
+                            >
+                              {label}
+                            </Text>
+                            {Boolean(fromUserName) ? (
+                              <Text style={[theme.typography.caption, { color: theme.colors.primary, marginTop: 1, fontWeight: '600' }]}>
+                                From: {fromUserName}
+                              </Text>
+                            ) : null}
+                            <Text style={[styles.txDate, { color: theme.colors.textMuted }]}>
+                              {formatDate(tx.createdAt)}
+                            </Text>
+                          </View>
+                          <View style={{ alignItems: 'flex-end' }}>
+                            <Text
+                              style={[
+                                theme.typography.bodySmall,
+                                {
+                                  fontWeight: '700',
+                                  color: isCredit ? '#22C55E' : '#EF4444',
+                                },
+                              ]}
+                            >
+                              {isCredit ? `+₹${tx.amount}` : `-₹${tx.amount}`}
+                            </Text>
+                            {tx.balanceAfter != null ? (
+                              <Text style={[styles.txDate, { color: theme.colors.textMuted, marginTop: 2 }]}>
+                                Bal: ₹{tx.balanceAfter}
+                              </Text>
+                            ) : null}
+                          </View>
+                        </View>
+                      );
+                    })
+                  )}
+                </View>
+              ) : null}
+            </View>
+          </Card>
+        </FadeSlideIn>
+
         {/* ── My Addresses Card ──────────────────────────────────────────────── */}
         <FadeSlideIn delay={80} style={styles.fadeSlide}>
           <Card variant="elevated" padding="none" style={styles.card}>
             <View style={styles.cardInner}>
               <SectionHeader
                 icon="location-outline"
-                iconBg="#10B981"
+                iconBg={theme.colors.primary}
                 title="My Addresses"
                 subtitle={
                   addresses.length > 0
@@ -451,8 +686,8 @@ export default function CustomerProfileScreen({ navigation }: Props) {
                         },
                       ]}
                     >
-                      <View style={[styles.addrIconBg, { backgroundColor: '#10B98118' }]}>
-                        <Ionicons name="location" size={16} color="#10B981" />
+                      <View style={[styles.addrIconBg, { backgroundColor: 'rgba(6, 181, 212, 0.12)' }]}>
+                        <Ionicons name="location" size={16} color={theme.colors.primary} />
                       </View>
                       <View style={{ flex: 1, marginLeft: 12 }}>
                         <Text
@@ -770,5 +1005,144 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 12,
     marginTop: 4,
+  },
+  // Wallet & Referral
+  walletHeroBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+    borderRadius: 14,
+    marginBottom: 12,
+  },
+  walletHeroLabel: {
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  walletHeroAmount: {
+    color: '#FFFFFF',
+    fontSize: 26,
+    fontWeight: '800',
+    marginTop: 2,
+  },
+  walletBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    gap: 4,
+  },
+  walletBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  referralBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  referralLinkText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    marginTop: 3,
+  },
+  referralBtnGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  shareBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    gap: 4,
+  },
+  shareBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  copyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+    gap: 3,
+  },
+  copyBtnText: {
+    color: '#06B5D4',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  infoCallout: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    padding: 12,
+    borderRadius: 10,
+    gap: 8,
+    marginBottom: 12,
+  },
+  infoCalloutText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  dropdownToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    paddingHorizontal: 4,
+  },
+  dropdownTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+  countBadge: {
+    backgroundColor: 'rgba(6, 181, 212, 0.12)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+    marginLeft: 8,
+  },
+  countBadgeText: {
+    color: '#06B5D4',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  transactionsList: {
+    paddingTop: 4,
+  },
+  emptyTransactions: {
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  txRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  txIconBg: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  txDate: {
+    fontSize: 11,
+    marginTop: 2,
   },
 });

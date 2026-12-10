@@ -17,6 +17,12 @@ export interface FreshSpinLoaderProps {
   subtitle?: string;
   /** Primary color override */
   color?: string;
+  /** Droplet icon color override */
+  iconColor?: string;
+  /** Text color override */
+  textColor?: string;
+  /** Subtitle text color override */
+  subtitleColor?: string;
   /** Whether to show the bouncing wave dots */
   showDots?: boolean;
 }
@@ -62,18 +68,28 @@ const SIZES = {
 
 const FreshSpinLoader: React.FC<FreshSpinLoaderProps> = ({
   size = 'medium',
-  message = 'Freshening Up',
+  message,
   subtitle,
   color,
-  showDots = true,
+  iconColor,
+  textColor,
+  subtitleColor,
+  showDots = false,
 }) => {
   const { theme, isDark } = useTheme();
   const cfg = SIZES[size] || SIZES.medium;
 
   const primaryColor = color || theme.colors.primary; // Ocean Blue (#0284C7)
+  const isWhitePod =
+    typeof primaryColor === 'string' &&
+    (primaryColor.toLowerCase() === '#ffffff' ||
+      primaryColor.toLowerCase() === '#fff' ||
+      primaryColor.toLowerCase() === 'white');
   const skyColor = '#38BDF8';
   const cyanColor = '#06B6D4';
   const warmAmber = '#F59E0B'; // Warm sunlit amber touch
+  const effectiveIconColor =
+    iconColor || (isWhitePod ? (isDark ? skyColor : cyanColor) : '#FFFFFF');
 
   // 1. Droplet liquid floating & breathing animation
   const floatAnim = useRef(new Animated.Value(0)).current;
@@ -418,8 +434,9 @@ const FreshSpinLoader: React.FC<FreshSpinLoaderProps> = ({
               height: cfg.podSize,
               borderRadius: cfg.podSize * 0.42,
               backgroundColor: primaryColor,
-              borderColor: '#FFFFFF40',
-              shadowColor: primaryColor,
+              borderColor: isWhitePod ? 'rgba(255, 255, 255, 0.85)' : '#FFFFFF40',
+              shadowColor: isWhitePod ? '#000000' : primaryColor,
+              shadowOpacity: isWhitePod ? 0.15 : 0.28,
               transform: [
                 { translateY: dropTranslateY },
                 { scaleX: dropScaleX },
@@ -436,12 +453,13 @@ const FreshSpinLoader: React.FC<FreshSpinLoaderProps> = ({
                 width: cfg.podSize * 0.38,
                 height: cfg.podSize * 0.18,
                 borderRadius: cfg.podSize * 0.1,
+                backgroundColor: isWhitePod ? 'rgba(6, 182, 212, 0.15)' : 'rgba(255, 255, 255, 0.45)',
               },
             ]}
           />
 
           {/* Hero Water Droplet Icon */}
-          <Ionicons name="water" size={cfg.iconSize} color="#FFFFFF" />
+          <Ionicons name="water" size={cfg.iconSize} color={effectiveIconColor} />
 
           {/* Warm Sunlit Micro Glint */}
           <View
@@ -459,62 +477,64 @@ const FreshSpinLoader: React.FC<FreshSpinLoaderProps> = ({
       </View>
 
       {/* Layer 5: Polished Status Text & Bouncing Wave Dots */}
-      {(message || showDots) && (
+      {(Boolean(message) || showDots || Boolean(subtitle)) && (
         <View style={[styles.textBlock, { marginTop: cfg.gap }]}>
-          <View style={styles.titleRow}>
-            {message ? (
-              <Text
-                style={[
-                  styles.titleText,
-                  {
-                    color: theme.colors.textPrimary,
-                    fontSize: cfg.titleSize,
-                  },
-                ]}
-              >
-                {message}
-              </Text>
-            ) : null}
+          {(Boolean(message) || showDots) ? (
+            <View style={styles.titleRow}>
+              {message ? (
+                <Text
+                  style={[
+                    styles.titleText,
+                    {
+                      color: textColor || theme.colors.textPrimary,
+                      fontSize: cfg.titleSize,
+                    },
+                  ]}
+                >
+                  {message}
+                </Text>
+              ) : null}
 
-            {showDots && (
-              <View style={styles.dotsRow}>
-                <Animated.View
-                  style={[
-                    styles.dot,
-                    {
-                      backgroundColor: primaryColor,
-                      transform: [{ translateY: dot1 }],
-                    },
-                  ]}
-                />
-                <Animated.View
-                  style={[
-                    styles.dot,
-                    {
-                      backgroundColor: skyColor,
-                      transform: [{ translateY: dot2 }],
-                    },
-                  ]}
-                />
-                <Animated.View
-                  style={[
-                    styles.dot,
-                    {
-                      backgroundColor: warmAmber,
-                      transform: [{ translateY: dot3 }],
-                    },
-                  ]}
-                />
-              </View>
-            )}
-          </View>
+              {showDots && (
+                <View style={styles.dotsRow}>
+                  <Animated.View
+                    style={[
+                      styles.dot,
+                      {
+                        backgroundColor: primaryColor,
+                        transform: [{ translateY: dot1 }],
+                      },
+                    ]}
+                  />
+                  <Animated.View
+                    style={[
+                      styles.dot,
+                      {
+                        backgroundColor: skyColor,
+                        transform: [{ translateY: dot2 }],
+                      },
+                    ]}
+                  />
+                  <Animated.View
+                    style={[
+                      styles.dot,
+                      {
+                        backgroundColor: warmAmber,
+                        transform: [{ translateY: dot3 }],
+                      },
+                    ]}
+                  />
+                </View>
+              )}
+            </View>
+          ) : null}
 
           {subtitle ? (
             <Text
               style={[
                 styles.subtitleText,
                 {
-                  color: theme.colors.textSecondary,
+                  color: subtitleColor || theme.colors.textSecondary,
                   fontSize: cfg.subtitleSize,
                 },
               ]}

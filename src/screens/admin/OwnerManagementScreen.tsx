@@ -12,6 +12,7 @@ import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Divider from '../../components/ui/Divider';
 import EmptyState from '../../components/ui/EmptyState';
+import Toggle from '../../components/ui/Toggle';
 import SearchBar from '../../components/ui/SearchBar';
 import SlideUpModal from '../../animations/SlideUpModal';
 import FadeSlideIn from '../../animations/FadeSlideIn';
@@ -309,16 +310,10 @@ export default function OwnerManagementScreen({ navigation }: Props) {
                   {isToggling ? (
                     <ActivityIndicator size="small" color={theme.colors.primary} style={{ marginRight: 2 }} />
                   ) : (
-                    <Switch
+                    <Toggle
                       value={item.isActive}
                       onValueChange={(val) => handleListToggle(item, val)}
-                      trackColor={{
-                        false: theme.colors.error + '50',
-                        true: theme.colors.success + '50',
-                      }}
-                      thumbColor={item.isActive ? theme.colors.success : theme.colors.error}
-                      ios_backgroundColor={theme.colors.error + '50'}
-                      style={{ transform: [{ scaleX: 0.8 }, { scaleY: 0.8 }] }}
+                      size="small"
                     />
                   )}
                 </View>

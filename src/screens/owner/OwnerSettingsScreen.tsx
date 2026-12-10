@@ -11,6 +11,7 @@ import {
   Alert,
   Linking,
   Modal,
+  Switch,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,7 +28,7 @@ import LogoutModal from '../../components/LogoutModal';
 import { useTheme } from '../../theme/ThemeContext';
 import { showToast } from '../../store/slices/uiSlice';
 import { logout } from '../../store/slices/authSlice';
-import { getOwnerProfile, updateOwnerProfile } from '../../api/owner';
+import { getOwnerProfile, updateOwnerProfile, DeliveryRange } from '../../api/owner';
 
 interface Props {
   navigation: any;
@@ -44,6 +45,22 @@ export default function OwnerSettingsScreen({ navigation }: Props) {
   const [upiId, setUpiId] = useState('');
   const [city, setCity] = useState('');
   const [stateName, setStateName] = useState('');
+
+  // Referral Settings
+  const [referralRewardAmount, setReferralRewardAmount] = useState<number>(50);
+  const [referralOrderCommissionPercent, setReferralOrderCommissionPercent] = useState<number>(1);
+  const [editingReferral, setEditingReferral] = useState(false);
+  const [draftReward, setDraftReward] = useState('50');
+  const [draftCommission, setDraftCommission] = useState('1');
+
+  // Delivery Options (KM Slabs)
+  const [deliveryEnabled, setDeliveryEnabled] = useState(false);
+  const [deliveryRanges, setDeliveryRanges] = useState<DeliveryRange[]>([]);
+  const [savingDelivery, setSavingDelivery] = useState(false);
+  const [draftFromKm, setDraftFromKm] = useState('');
+  const [draftToKm, setDraftToKm] = useState('');
+  const [draftPrice, setDraftPrice] = useState('');
+  const [draftMinOrder, setDraftMinOrder] = useState('');
 
   // Edit UI
   const [loading, setLoading] = useState(false);
@@ -65,6 +82,16 @@ export default function OwnerSettingsScreen({ navigation }: Props) {
         setUpiId(profile.upiId || '');
         setCity(profile.city || '');
         setStateName(profile.state || '');
+        if (profile.referralRewardAmount != null) {
+          setReferralRewardAmount(profile.referralRewardAmount);
+          setDraftReward(String(profile.referralRewardAmount));
+        }
+        if (profile.referralOrderCommissionPercent != null) {
+          setReferralOrderCommissionPercent(profile.referralOrderCommissionPercent);
+          setDraftCommission(String(profile.referralOrderCommissionPercent));
+        }
+        setDeliveryEnabled(Boolean(profile.deliveryEnabled));
+        setDeliveryRanges(Array.isArray(profile.deliveryRanges) ? profile.deliveryRanges : []);
       }
     } catch (e) {
       console.log('fetchProfile error:', e);
@@ -109,6 +136,107 @@ export default function OwnerSettingsScreen({ navigation }: Props) {
     ]);
   };
 
+  const handleToggleDelivery = async (next: boolean) => {
+    setDeliveryEnabled(next);
+    setSavingDelivery(true);
+    try {
+      const res = await updateOwnerProfile({ deliveryEnabled: next });
+      if (res?.data) setDeliveryEnabled(Boolean(res.data.deliveryEnabled));
+      dispatch(showToast({ type: 'success', message: next ? 'Delivery enabled!' : 'Delivery disabled' }));
+    } catch {
+      setDeliveryEnabled(!next);
+    } finally {
+      setSavingDelivery(false);
+    }
+  };
+
+  const handleAddDeliveryRange = async () => {
+    const fromKm = Number(draftFromKm);
+    const toKm = Number(draftToKm);
+    const price = Number(draftPrice);
+    const minOrderAmount = draftMinOrder.trim() === '' ? 0 : Number(draftMinOrder);
+
+    if (
+      draftFromKm.trim() === '' ||
+      draftToKm.trim() === '' ||
+      draftPrice.trim() === '' ||
+      isNaN(fromKm) ||
+      isNaN(toKm) ||
+      isNaN(price) ||
+      isNaN(minOrderAmount)
+    ) {
+      dispatch(showToast({ type: 'warning', message: 'Enter valid numbers for From km, To km, Price, and Min Order' }));
+      return;
+    }
+    if (fromKm < 0 || price < 0 || minOrderAmount < 0) {
+      dispatch(showToast({ type: 'warning', message: 'Values cannot be negative' }));
+      return;
+    }
+    if (toKm <= fromKm) {
+      dispatch(showToast({ type: 'warning', message: '"To km" must be greater than "From km"' }));
+      return;
+    }
+
+    const nextRanges = [...deliveryRanges, { fromKm, toKm, price, minOrderAmount }].sort(
+      (a, b) => a.fromKm - b.fromKm
+    );
+    if (nextRanges.length > 0 && nextRanges[0].fromKm > 0) {
+      nextRanges[0].fromKm = 0;
+    }
+    for (let i = 1; i < nextRanges.length; i++) {
+      if (nextRanges[i].fromKm < nextRanges[i - 1].toKm) {
+        dispatch(
+          showToast({
+            type: 'warning',
+            message: `Range overlaps with ${nextRanges[i - 1].fromKm}–${nextRanges[i - 1].toKm} km`,
+          })
+        );
+        return;
+      }
+    }
+
+    setSavingDelivery(true);
+    try {
+      const res = await updateOwnerProfile({ deliveryRanges: nextRanges });
+      setDeliveryRanges(res?.data?.deliveryRanges ?? nextRanges);
+      setDraftFromKm('');
+      setDraftToKm('');
+      setDraftPrice('');
+      setDraftMinOrder('');
+      dispatch(showToast({ type: 'success', message: 'Delivery range added!' }));
+    } catch {
+    } finally {
+      setSavingDelivery(false);
+    }
+  };
+
+  const handleDeleteDeliveryRange = (index: number) => {
+    const target = deliveryRanges[index];
+    Alert.alert(
+      'Remove Delivery Range',
+      `Delete ${target.fromKm}–${target.toKm} km delivery slab?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            const nextRanges = deliveryRanges.filter((_, i) => i !== index);
+            setSavingDelivery(true);
+            try {
+              const res = await updateOwnerProfile({ deliveryRanges: nextRanges });
+              setDeliveryRanges(res?.data?.deliveryRanges ?? nextRanges);
+              dispatch(showToast({ type: 'success', message: 'Delivery range removed' }));
+            } catch {
+            } finally {
+              setSavingDelivery(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const handleSaveProfile = async () => {
     if (!draftLaundryName.trim()) {
       dispatch(showToast({ type: 'warning', message: 'Laundry name cannot be empty' }));
@@ -123,6 +251,39 @@ export default function OwnerSettingsScreen({ navigation }: Props) {
       dispatch(showToast({ type: 'success', message: 'Profile updated!' }));
     } catch (_) { }
     finally { setLoading(false); }
+  };
+
+  const handleSaveReferral = async () => {
+    const reward = Number(draftReward);
+    const comm = Number(draftCommission);
+    if (isNaN(reward) || reward < 0) {
+      dispatch(showToast({ type: 'warning', message: 'Enter a valid reward amount (₹)' }));
+      return;
+    }
+    if (isNaN(comm) || comm < 0 || comm > 100) {
+      dispatch(showToast({ type: 'warning', message: 'Enter a valid commission percentage (0-100%)' }));
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await updateOwnerProfile({
+        referralRewardAmount: reward,
+        referralOrderCommissionPercent: comm,
+      });
+      const profile = res?.data;
+      if (profile) {
+        setReferralRewardAmount(profile.referralRewardAmount ?? reward);
+        setReferralOrderCommissionPercent(profile.referralOrderCommissionPercent ?? comm);
+      } else {
+        setReferralRewardAmount(reward);
+        setReferralOrderCommissionPercent(comm);
+      }
+      setEditingReferral(false);
+      dispatch(showToast({ type: 'success', message: 'Referral program settings updated!' }));
+    } catch (_) {
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleCopyUpi = async () => {
@@ -151,11 +312,13 @@ export default function OwnerSettingsScreen({ navigation }: Props) {
     : 'https://freshwash.app';
 
   const managementLinks = [
-    { icon: 'people-outline' as const,        label: 'Manage Helpers',   color: '#F59E0B', screen: 'HelperManagement', tab: 'Settings' },
-    { icon: 'storefront-outline' as const,    label: 'Manage Branches',  color: theme.colors.primary, screen: 'BranchList', tab: 'Settings' },
-    { icon: 'people-circle-outline' as const, label: 'Manage Customers', color: '#E11D48', screen: 'CustomerManagement', tab: 'Settings' },
-    { icon: 'bar-chart-outline' as const,     label: 'View Stats',       color: '#8B5CF6', screen: 'OwnerStats', tab: 'Settings' },
-    { icon: 'person-outline' as const,        label: 'My Profile',       color: '#10B981', screen: 'ProfileMain', tab: 'Settings' },
+    { icon: 'pricetag-outline' as const,      label: 'Offers & Discounts', color: '#10B981', screen: 'OwnerOffers', tab: 'Settings' },
+    { icon: 'megaphone-outline' as const,     label: 'Closing Notice',   color: '#F59E0B', screen: 'ClosingNotice', tab: 'Settings' },
+    { icon: 'people-outline' as const,        label: 'Manage Helpers',   color: '#38BDF8', screen: 'HelperManagement', tab: 'Settings' },
+    { icon: 'storefront-outline' as const,    label: 'Manage Branches',  color: '#06B5D4', screen: 'BranchList', tab: 'Settings' },
+    { icon: 'people-circle-outline' as const, label: 'Manage Customers', color: '#06B5D4', screen: 'CustomerManagement', tab: 'Settings' },
+    { icon: 'bar-chart-outline' as const,     label: 'View Stats',       color: '#38BDF8', screen: 'OwnerStats', tab: 'Settings' },
+    { icon: 'person-outline' as const,        label: 'My Profile',       color: '#22C55E', screen: 'ProfileMain', tab: 'Settings' },
   ];
 
   const canGoBack = navigation.canGoBack();
@@ -222,8 +385,8 @@ export default function OwnerSettingsScreen({ navigation }: Props) {
           <FadeSlideIn delay={0}>
             <Card padding="medium" style={{ marginBottom: 16 }}>
               <View style={styles.sectionHeader}>
-                <View style={[styles.sectionIcon, { backgroundColor: '#10B98118' }]}>
-                  <Ionicons name="qr-code-outline" size={20} color="#10B981" />
+                <View style={[styles.sectionIcon, { backgroundColor: 'rgba(34, 197, 94, 0.12)' }]}>
+                  <Ionicons name="qr-code-outline" size={20} color="#22C55E" />
                 </View>
                 <View style={{ flex: 1, marginLeft: 12 }}>
                   <Text style={[theme.typography.h4, { color: theme.colors.textPrimary }]}>UPI Payment ID</Text>
@@ -266,7 +429,7 @@ export default function OwnerSettingsScreen({ navigation }: Props) {
               ) : upiId ? (
                 <View style={{ marginTop: 14 }}>
                   <View style={[styles.upiDisplay, { backgroundColor: theme.colors.surfaceVariant, borderColor: theme.colors.borderLight }]}>
-                    <Ionicons name="at-circle-outline" size={22} color="#10B981" />
+                    <Ionicons name="at-circle-outline" size={22} color="#22C55E" />
                     <Text style={[theme.typography.body, { color: theme.colors.textPrimary, flex: 1, marginLeft: 10 }]} selectable>
                       {upiId}
                     </Text>
@@ -300,9 +463,9 @@ export default function OwnerSettingsScreen({ navigation }: Props) {
                       <Ionicons name="copy-outline" size={14} color={theme.colors.textSecondary} />
                       <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginLeft: 5 }]}>Copy</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={[styles.chip, { backgroundColor: '#10B98112', flex: 1 }]} onPress={handleTestPay}>
-                      <Ionicons name="open-outline" size={14} color="#10B981" />
-                      <Text style={[theme.typography.caption, { color: '#10B981', marginLeft: 5 }]}>Test Pay</Text>
+                    <TouchableOpacity style={[styles.chip, { backgroundColor: 'rgba(34, 197, 94, 0.12)', flex: 1 }]} onPress={handleTestPay}>
+                      <Ionicons name="open-outline" size={14} color="#22C55E" />
+                      <Text style={[theme.typography.caption, { color: '#22C55E', marginLeft: 5 }]}>Test Pay</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={[styles.chip, { backgroundColor: theme.colors.errorBg, flex: 1 }]} onPress={handleRemoveUpi}>
                       <Ionicons name="trash-outline" size={14} color={theme.colors.error} />
@@ -361,6 +524,198 @@ export default function OwnerSettingsScreen({ navigation }: Props) {
                 <View style={{ marginTop: 12 }}>
                   <InfoRow icon="storefront-outline" label="Name" value={laundryName || '—'} theme={theme} />
                   {city ? <InfoRow icon="location-outline" label="City" value={`${city}${stateName ? `, ${stateName}` : ''}`} theme={theme} /> : null}
+                </View>
+              )}
+            </Card>
+          </FadeSlideIn>
+
+          {/* ── Delivery Options (KM Slabs) ────────────────────────── */}
+          <FadeSlideIn delay={100}>
+            <Card padding="medium" style={{ marginBottom: 16 }}>
+              <View style={styles.sectionHeader}>
+                <View style={[styles.sectionIcon, { backgroundColor: theme.colors.primaryBg }]}>
+                  <Ionicons name="navigate-outline" size={20} color={theme.colors.primary} />
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={[theme.typography.h4, { color: theme.colors.textPrimary }]}>Delivery Options</Text>
+                  <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}>
+                    Set KM distance ranges, delivery fee & free-delivery minimum order
+                  </Text>
+                </View>
+                <Switch
+                  value={deliveryEnabled}
+                  onValueChange={handleToggleDelivery}
+                  disabled={savingDelivery}
+                  trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+                  thumbColor={theme.colors.textInverse}
+                />
+              </View>
+
+              {!deliveryEnabled ? (
+                <View style={{ marginTop: 12, backgroundColor: theme.colors.surfaceVariant, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.borderLight }}>
+                  <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, lineHeight: 18 }]}>
+                    Delivery fee slabs are OFF (₹0 delivery fee). Turn on the switch above to configure distance-based delivery charges.
+                  </Text>
+                </View>
+              ) : (
+                <View style={{ marginTop: 14 }}>
+                  {deliveryRanges.length > 0 ? (
+                    <View style={{ gap: 8, marginBottom: 14 }}>
+                      {deliveryRanges.map((range, idx) => (
+                        <View
+                          key={`${range.fromKm}-${range.toKm}-${idx}`}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            backgroundColor: theme.colors.primaryBg,
+                            borderColor: theme.colors.borderGold,
+                            borderWidth: 1,
+                            borderRadius: 12,
+                            paddingHorizontal: 12,
+                            paddingVertical: 10,
+                          }}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              <Text style={[theme.typography.label, { color: theme.colors.textPrimary, fontWeight: '800' }]}>
+                                {range.fromKm} – {range.toKm} km
+                              </Text>
+                              <View style={{ backgroundColor: theme.colors.surface, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, borderWidth: 1, borderColor: theme.colors.borderGold }}>
+                                <Text style={{ color: theme.colors.primaryDark, fontSize: 11, fontWeight: '800' }}>
+                                  Fee ₹{range.price}
+                                </Text>
+                              </View>
+                            </View>
+                            <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 4 }]}>
+                              {range.minOrderAmount > 0
+                                ? `Free delivery on orders ₹${range.minOrderAmount}+`
+                                : 'Flat delivery charge (no minimum order waiver)'}
+                            </Text>
+                          </View>
+                          <TouchableOpacity
+                            onPress={() => handleDeleteDeliveryRange(idx)}
+                            disabled={savingDelivery}
+                            style={{ padding: 6 }}
+                          >
+                            <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
+                          </TouchableOpacity>
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <Text style={[theme.typography.caption, { color: theme.colors.warning, marginBottom: 12 }]}>
+                      Add at least one KM range below to apply distance-based delivery fees.
+                    </Text>
+                  )}
+
+                  <View style={{ backgroundColor: theme.colors.surfaceVariant, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.borderLight }}>
+                    <Text style={[theme.typography.labelSmall, { color: theme.colors.textPrimary, marginBottom: 10, fontWeight: '700' }]}>
+                      Add Delivery Range
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                      <View style={{ flex: 1 }}>
+                        <Input label="From (km)" value={draftFromKm} onChangeText={setDraftFromKm} placeholder="0" keyboardType="decimal-pad" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Input label="To (km)" value={draftToKm} onChangeText={setDraftToKm} placeholder="3" keyboardType="decimal-pad" />
+                      </View>
+                    </View>
+                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                      <View style={{ flex: 1 }}>
+                        <Input label="Delivery Fee (₹)" value={draftPrice} onChangeText={setDraftPrice} placeholder="30" keyboardType="decimal-pad" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Input label="Min Order (₹)" value={draftMinOrder} onChangeText={setDraftMinOrder} placeholder="200" keyboardType="decimal-pad" />
+                      </View>
+                    </View>
+                    <Button
+                      title="Add Range"
+                      onPress={handleAddDeliveryRange}
+                      loading={savingDelivery}
+                      icon="add-circle-outline"
+                      size="small"
+                    />
+                  </View>
+                </View>
+              )}
+            </Card>
+          </FadeSlideIn>
+
+          {/* ── Referral Program Settings ────────────────────────────── */}
+          <FadeSlideIn delay={120}>
+            <Card padding="medium" style={{ marginBottom: 16 }}>
+              <View style={styles.sectionHeader}>
+                <View style={[styles.sectionIcon, { backgroundColor: theme.colors.primaryBg }]}>
+                  <Ionicons name="gift-outline" size={20} color={theme.colors.primary} />
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={[theme.typography.h4, { color: theme.colors.textPrimary }]}>Referral Program</Text>
+                  <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}>
+                    Signup rewards & order commissions
+                  </Text>
+                </View>
+                {!editingReferral && (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setDraftReward(String(referralRewardAmount));
+                      setDraftCommission(String(referralOrderCommissionPercent));
+                      setEditingReferral(true);
+                    }}
+                    style={[styles.editPill, { backgroundColor: theme.colors.primaryBg }]}
+                  >
+                    <Ionicons name="create-outline" size={15} color={theme.colors.primary} />
+                    <Text style={[theme.typography.labelSmall, { color: theme.colors.primary, marginLeft: 4 }]}>Edit</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+              {editingReferral ? (
+                <View style={{ marginTop: 16 }}>
+                  <Input
+                    label="Signup Reward Credit (₹)"
+                    value={draftReward}
+                    onChangeText={setDraftReward}
+                    keyboardType="numeric"
+                    icon="gift-outline"
+                    placeholder="e.g. 50"
+                  />
+                  <Input
+                    label="Order Cashback Commission (%)"
+                    value={draftCommission}
+                    onChangeText={setDraftCommission}
+                    keyboardType="numeric"
+                    icon="pricetag-outline"
+                    placeholder="e.g. 1"
+                  />
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+                    <Button
+                      title="Save Rewards"
+                      onPress={handleSaveReferral}
+                      loading={loading}
+                      icon="checkmark-circle-outline"
+                      style={{ flex: 1 }}
+                    />
+                    <Button
+                      title="Cancel"
+                      onPress={() => setEditingReferral(false)}
+                      variant="outline"
+                      style={{ flex: 1 }}
+                    />
+                  </View>
+                </View>
+              ) : (
+                <View style={{ marginTop: 12 }}>
+                  <InfoRow
+                    icon="gift-outline"
+                    label="Signup Reward"
+                    value={`₹${referralRewardAmount} per new customer`}
+                    theme={theme}
+                  />
+                  <InfoRow
+                    icon="trending-up-outline"
+                    label="Order Commission"
+                    value={`${referralOrderCommissionPercent}% of friend's order amount`}
+                    theme={theme}
+                  />
                 </View>
               )}
             </Card>

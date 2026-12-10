@@ -1,10 +1,10 @@
 import React from 'react';
-import { StyleSheet, Platform } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { Platform } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useTheme } from '../theme/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getTabScreenOptions } from './navigationRef';
 import { LivingTabBarItem } from '../components/ui/LivingTabBarItem';
 
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
@@ -118,43 +118,14 @@ function SettingsStackScreen() {
 }
 
 export default function AdminTabs() {
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const tabBarHeight = 64 + insets.bottom;
 
   return (
     <Tab.Navigator
       id="AdminTabs"
-      screenOptions={{
-        headerShown: false,
-        tabBarShowLabel: false,
-        tabBarItemStyle: {
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingBottom: 0,
-          paddingTop: 0,
-        },
-        tabBarIconStyle: {
-          width: '100%',
-          height: 48,
-          alignItems: 'center',
-          justifyContent: 'center',
-        },
-        tabBarStyle: {
-          backgroundColor: theme.colors.tabBar,
-          borderTopColor: theme.colors.border,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          paddingBottom: insets.bottom,
-          paddingTop: 4,
-          height: tabBarHeight,
-          elevation: 0,
-          shadowColor: 'transparent',
-          shadowOffset: { width: 0, height: 0 },
-          shadowOpacity: 0,
-          shadowRadius: 0,
-        },
-      }}
+      backBehavior="history"
+      screenOptions={getTabScreenOptions(theme.colors.tabBar, theme.colors.border, insets.bottom)}
     >
       <Tab.Screen
         name="Dashboard"

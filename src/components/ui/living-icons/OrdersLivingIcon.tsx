@@ -87,7 +87,7 @@ export const OrdersLivingIcon: React.FC<LivingIconProps> = ({ focused, color, si
           <G x={12} y={10}>
             <AnimatedG style={{ transform: [{ scale: checkScale }] }}>
               <G x={-12} y={-10}>
-                <Path d="M9.5 11L11 12.5L14.5 9" stroke="#10B981" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+                <Path d="M9.5 11L11 12.5L14.5 9" stroke="#22C55E" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
               </G>
             </AnimatedG>
           </G>

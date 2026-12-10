@@ -5,5 +5,6 @@ export { BranchesLivingIcon } from './BranchesLivingIcon';
 export { ServicesLivingIcon } from './ServicesLivingIcon';
 export { OrdersLivingIcon } from './OrdersLivingIcon';
 export { CartLivingIcon } from './CartLivingIcon';
+export { PricingLivingIcon } from './PricingLivingIcon';
 export { ReportsLivingIcon } from './ReportsLivingIcon';
 export { SettingsLivingIcon } from './SettingsLivingIcon';

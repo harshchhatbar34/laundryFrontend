@@ -29,6 +29,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
   const [mobileNumber, setMobileNumber] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [referralCode, setReferralCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{
     name?: string;
@@ -82,6 +83,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
           password,
           tenantCode,
           mobileNumber: mobileNumber.trim(),
+          referralCode: referralCode.trim() ? referralCode.trim().toUpperCase() : undefined,
         })
       ).unwrap();
 
@@ -106,6 +108,8 @@ export default function RegisterScreen({ navigation, route }: Props) {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
+          bounces={false}
+          showsVerticalScrollIndicator={false}
         >
           <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
             <View style={{ flex: 1 }}>
@@ -145,6 +149,8 @@ export default function RegisterScreen({ navigation, route }: Props) {
                 <Input label="Confirm Password" value={confirmPassword} onChangeText={setConfirmPassword}
                   icon="lock-closed-outline" secureTextEntry error={errors.confirmPassword}
                   textContentType="newPassword" autoComplete="password-new" />
+                <Input label="Referral Code (Optional)" value={referralCode} onChangeText={setReferralCode}
+                  icon="gift-outline" autoCapitalize="characters" placeholder="e.g. AB12CD" />
 
                 <Button title="Create Account" onPress={handleRegister} loading={loading} style={{ marginTop: 16 }} />
 

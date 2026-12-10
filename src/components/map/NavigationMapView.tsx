@@ -54,6 +54,10 @@ export default function NavigationMapView({
   const [routeLoading, setRouteLoading] = useState(true);
   const [mapReady, setMapReady] = useState(false);
 
+  const destLat = Number.isFinite(destination?.latitude) && destination.latitude !== 0 ? destination.latitude : 23.0225;
+  const destLng = Number.isFinite(destination?.longitude) && destination.longitude !== 0 ? destination.longitude : 72.5714;
+  const safeDest: Coords = { latitude: destLat, longitude: destLng };
+
   // Pulse animation for user dot — cleaned up on unmount
   const pulse = useRef(new Animated.Value(1)).current;
   useEffect(() => {
@@ -114,28 +118,28 @@ export default function NavigationMapView({
   const fetchRoute = useCallback(
     async (origin: Coords) => {
       setRouteLoading(true);
-      const result = await getRoute(origin, destination);
+      const result = await getRoute(origin, safeDest);
       setRouteInfo(result);
       setRouteLoading(false);
     },
-    [destination]
+    [safeDest.latitude, safeDest.longitude]
   );
 
   // Effect 1: Center immediately on the shop once the map is ready (no waiting for GPS)
   useEffect(() => {
     if (mapReady) {
-      if (__DEV__) console.log('[MapView] Map ready. Centering on destination:', destination);
+      if (__DEV__) console.log('[MapView] Map ready. Centering on destination:', safeDest);
       mapRef.current?.animateToRegion(
         {
-          latitude: destination.latitude,
-          longitude: destination.longitude,
+          latitude: safeDest.latitude,
+          longitude: safeDest.longitude,
           latitudeDelta: 0.015,
           longitudeDelta: 0.015,
         },
         500
       );
     }
-  }, [mapReady, destination.latitude, destination.longitude]);
+  }, [mapReady, safeDest.latitude, safeDest.longitude]);
 
   // Failsafe: Animate to destination 800ms after mount to bypass any native onMapReady drops
   useEffect(() => {
@@ -143,8 +147,8 @@ export default function NavigationMapView({
       if (__DEV__) console.log('[MapView] Failsafe: animating to destination');
       mapRef.current?.animateToRegion(
         {
-          latitude: destination.latitude,
-          longitude: destination.longitude,
+          latitude: safeDest.latitude,
+          longitude: safeDest.longitude,
           latitudeDelta: 0.015,
           longitudeDelta: 0.015,
         },
@@ -152,41 +156,41 @@ export default function NavigationMapView({
       );
     }, 800);
     return () => clearTimeout(timer);
-  }, [destination.latitude, destination.longitude]);
+  }, [safeDest.latitude, safeDest.longitude]);
 
   // Effect 2: Fit both coordinates ONLY if user GPS is loaded and they are close (< 50km)
   useEffect(() => {
-    if (mapReady && userLocation) {
+    if (mapReady && userLocation && Number.isFinite(userLocation.latitude) && Number.isFinite(userLocation.longitude)) {
       const distance = getDistanceKm(
         userLocation.latitude,
         userLocation.longitude,
-        destination.latitude,
-        destination.longitude
+        safeDest.latitude,
+        safeDest.longitude
       );
 
       if (__DEV__) console.log('[MapView] User GPS loaded. Distance:', distance.toFixed(1), 'km');
 
       if (distance < 50) {
-        mapRef.current?.fitToCoordinates([userLocation, destination], {
+        mapRef.current?.fitToCoordinates([userLocation, safeDest], {
           edgePadding: { top: 80, right: 60, bottom: 220, left: 60 },
           animated: true,
         });
       }
     }
-  }, [mapReady, userLocation, destination.latitude, destination.longitude]);
+  }, [mapReady, userLocation, safeDest.latitude, safeDest.longitude]);
 
   // Recenter on map markers
   const handleRecenter = () => {
-    if (userLocation) {
+    if (userLocation && Number.isFinite(userLocation.latitude) && Number.isFinite(userLocation.longitude)) {
       const distance = getDistanceKm(
         userLocation.latitude,
         userLocation.longitude,
-        destination.latitude,
-        destination.longitude
+        safeDest.latitude,
+        safeDest.longitude
       );
 
       if (distance < 50) {
-        mapRef.current?.fitToCoordinates([userLocation, destination], {
+        mapRef.current?.fitToCoordinates([userLocation, safeDest], {
           edgePadding: { top: 80, right: 60, bottom: 220, left: 60 },
           animated: true,
         });
@@ -197,8 +201,8 @@ export default function NavigationMapView({
     // Default: animate straight to destination (the shop)
     mapRef.current?.animateToRegion(
       {
-        latitude: destination.latitude,
-        longitude: destination.longitude,
+        latitude: safeDest.latitude,
+        longitude: safeDest.longitude,
         latitudeDelta: 0.012,
         longitudeDelta: 0.012,
       },
@@ -211,11 +215,11 @@ export default function NavigationMapView({
       {/* MAP */}
       <MapView
         ref={mapRef}
-        provider={PROVIDER_GOOGLE}
+        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
         style={styles.map}
         initialRegion={{
-          latitude: destination.latitude,
-          longitude: destination.longitude,
+          latitude: safeDest.latitude,
+          longitude: safeDest.longitude,
           latitudeDelta: 0.015,
           longitudeDelta: 0.015,
         }}
@@ -238,8 +242,8 @@ export default function NavigationMapView({
         {/* Real geographical Marker fixed to the spot */}
         <Marker
           coordinate={{
-            latitude: destination.latitude,
-            longitude: destination.longitude,
+            latitude: safeDest.latitude,
+            longitude: safeDest.longitude,
           }}
           title={destinationLabel}
           description={destinationSubLabel}
@@ -248,7 +252,7 @@ export default function NavigationMapView({
             <View
               style={[
                 styles.pinBubble,
-                { backgroundColor: isCustomer ? '#10B981' : theme.colors.error },
+                { backgroundColor: isCustomer ? '#22C55E' : theme.colors.error },
               ]}
             >
               <Ionicons name={isCustomer ? 'person' : 'storefront'} size={18} color="#FFF" />
@@ -256,7 +260,7 @@ export default function NavigationMapView({
             <View
               style={[
                 styles.pinArrow,
-                { borderTopColor: isCustomer ? '#10B981' : theme.colors.error },
+                { borderTopColor: isCustomer ? '#22C55E' : theme.colors.error },
               ]}
             />
           </View>
@@ -541,7 +545,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 16,
     borderRadius: 16,
-    shadowColor: '#3B82F6',
+    shadowColor: '#06B5D4',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,

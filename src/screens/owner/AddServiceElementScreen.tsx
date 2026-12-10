@@ -9,7 +9,9 @@ import {
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
+  Image,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useDispatch } from 'react-redux';
 import { showToast } from '../../store/slices/uiSlice';
@@ -41,6 +43,7 @@ export default function AddServiceElementScreen({ route, navigation }: Props) {
     description: editItem?.description || '',
     price: editItem?.price?.toString() || '',
     discount: editItem?.discount?.toString() || '0',
+    imageUrl: editItem?.imageUrl || editItem?.image || '',
   });
   const [loading, setLoading] = useState(false);
 
@@ -132,6 +135,39 @@ export default function AddServiceElementScreen({ route, navigation }: Props) {
     });
   };
 
+  const handlePickImage = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        dispatch(showToast({ type: 'warning', message: 'Permission to access gallery is required' }));
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.7,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        if (asset.base64) {
+          set('imageUrl', `data:image/jpeg;base64,${asset.base64}`);
+        } else if (asset.uri) {
+          set('imageUrl', asset.uri);
+        }
+      }
+    } catch {
+      dispatch(showToast({ type: 'error', message: 'Failed to pick image' }));
+    }
+  };
+
+  const handleRemoveImage = () => {
+    set('imageUrl', '');
+  };
+
   const handleSave = async () => {
     if (type !== 'price' && !form.name.trim()) {
       dispatch(showToast({ type: 'warning', message: 'Name is required' }));
@@ -154,6 +190,8 @@ export default function AddServiceElementScreen({ route, navigation }: Props) {
         data = {
           name: form.name.trim(),
           description: form.description.trim(),
+          imageUrl: form.imageUrl,
+          image: form.imageUrl,
           price: 0,
           discount: parseFloat(form.discount) || 0,
           items: itemsPayload,
@@ -222,6 +260,59 @@ export default function AddServiceElementScreen({ route, navigation }: Props) {
               keyboardType={Platform.OS === 'ios' ? 'decimal-pad' : 'numeric'}
               icon="pricetag-outline"
             />
+          )}
+
+          {/* Service Image Upload (S3) */}
+          {type === 'service' && (
+            <View style={[styles.imageUploadSection, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+              <View style={styles.imageUploadHeader}>
+                <Text style={[styles.imageUploadTitle, { color: theme.colors.textPrimary }]}>Service Image</Text>
+                <Text style={[styles.imageUploadSubtitle, { color: theme.colors.textSecondary }]}>
+                  Upload image to store in AWS S3 bucket
+                </Text>
+              </View>
+
+              {form.imageUrl ? (
+                <View style={styles.imagePreviewContainer}>
+                  <Image source={{ uri: form.imageUrl }} style={styles.serviceImagePreview} resizeMode="cover" />
+                  <View style={styles.imageActionsRow}>
+                    <TouchableOpacity
+                      style={[styles.imageActionBtn, { backgroundColor: theme.colors.primaryBg, borderColor: theme.colors.primary }]}
+                      onPress={handlePickImage}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons name="camera-outline" size={16} color={theme.colors.primary} />
+                      <Text style={[styles.imageActionBtnText, { color: theme.colors.primary }]}>Change Image</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.imageActionBtn, { backgroundColor: theme.colors.errorBg, borderColor: theme.colors.error }]}
+                      onPress={handleRemoveImage}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons name="trash-outline" size={16} color={theme.colors.error} />
+                      <Text style={[styles.imageActionBtnText, { color: theme.colors.error }]}>Remove</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                <TouchableOpacity
+                  style={[styles.imageDropzone, { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryBg + '40' }]}
+                  onPress={handlePickImage}
+                  activeOpacity={0.7}
+                >
+                  <View style={[styles.imageDropzoneIcon, { backgroundColor: theme.colors.primaryBg }]}>
+                    <Ionicons name="cloud-upload-outline" size={26} color={theme.colors.primary} />
+                  </View>
+                  <Text style={[styles.imageDropzoneTitle, { color: theme.colors.textPrimary }]}>
+                    Upload Service Image
+                  </Text>
+                  <Text style={[styles.imageDropzoneSubtitle, { color: theme.colors.textSecondary }]}>
+                    PNG, JPG up to 5MB • Saves to S3
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
           )}
 
           {/* Service Item Pricing Section */}
@@ -638,5 +729,76 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
+  },
+
+  // Image Upload Styles
+  imageUploadSection: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 16,
+  },
+  imageUploadHeader: {
+    marginBottom: 12,
+  },
+  imageUploadTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  imageUploadSubtitle: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  imageDropzone: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderRadius: 12,
+    padding: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  imageDropzoneIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  imageDropzoneTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  imageDropzoneSubtitle: {
+    fontSize: 11,
+  },
+  imagePreviewContainer: {
+    alignItems: 'center',
+  },
+  serviceImagePreview: {
+    width: '100%',
+    height: 160,
+    borderRadius: 12,
+  },
+  imageActionsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 12,
+    width: '100%',
+  },
+  imageActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 6,
+  },
+  imageActionBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

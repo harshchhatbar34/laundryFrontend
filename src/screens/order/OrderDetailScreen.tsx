@@ -283,6 +283,16 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
             </View>
           ))}
           <Divider spacing={12} />
+          {Boolean((order.pricing?.deliveryFee ?? 0) > 0 || order.deliveryDistanceKm != null) && (
+            <View style={styles.itemRow}>
+              <Text style={[theme.typography.body, { color: theme.colors.textSecondary }]}>
+                Delivery Fee{order.deliveryDistanceKm != null ? ` (${Number(order.deliveryDistanceKm).toFixed(1)} km)` : ''}
+              </Text>
+              <Text style={[theme.typography.body, { color: (order.pricing?.deliveryFee ?? 0) === 0 ? theme.colors.success : theme.colors.textPrimary }]}>
+                {(order.pricing?.deliveryFee ?? 0) === 0 ? 'FREE' : formatPrice(order.pricing?.deliveryFee || 0)}
+              </Text>
+            </View>
+          )}
           <View style={styles.itemRow}>
             <Text style={[theme.typography.h4, { color: theme.colors.textPrimary }]}>Total</Text>
             <Text style={[theme.typography.price, { color: theme.colors.primary }]}>{formatPrice(order.pricing?.total || 0)}</Text>

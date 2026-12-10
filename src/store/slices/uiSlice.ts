@@ -36,6 +36,10 @@ const uiSlice = createSlice({
         state.isLoading = false;
       }
     },
+    resetLoading(state) {
+      state.loadingCount = 0;
+      state.isLoading = false;
+    },
     showToast(state, action: PayloadAction<{ message: string; type?: 'success' | 'error' | 'info' | 'warning' }>) {
       state.toast.message = action.payload.message;
       state.toast.type = action.payload.type || 'success';
@@ -48,7 +52,7 @@ const uiSlice = createSlice({
   },
 });
 
-export const { startLoading, stopLoading, showToast, hideToast } = uiSlice.actions;
+export const { startLoading, stopLoading, resetLoading, showToast, hideToast } = uiSlice.actions;
 
 /**
  * Show a toast that auto-hides after 3 seconds.

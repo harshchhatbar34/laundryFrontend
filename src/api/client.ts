@@ -5,14 +5,18 @@ import { startLoading, stopLoading, showToast } from '../store/slices/uiSlice';
 
 declare module 'axios' {
   export interface AxiosRequestConfig {
+    showLoader?: boolean;
     hideLoader?: boolean;
     hideErrorToast?: boolean;
+    _loaderTriggered?: boolean;
   }
 }
 
 interface CustomRequestConfig extends InternalAxiosRequestConfig {
+  showLoader?: boolean;
   hideLoader?: boolean;
   hideErrorToast?: boolean;
+  _loaderTriggered?: boolean;
 }
 
 let sanitizedBaseURL = process.env.EXPO_PUBLIC_API_URL || '';
@@ -23,9 +27,14 @@ if (sanitizedBaseURL.endsWith('/api')) {
   sanitizedBaseURL = sanitizedBaseURL.slice(0, -4);
 }
 
+const isMutation = (method?: string) => {
+  const m = method?.toUpperCase();
+  return m === 'POST' || m === 'PUT' || m === 'PATCH' || m === 'DELETE';
+};
+
 const api = axios.create({
   baseURL: sanitizedBaseURL,
-  timeout: 35000,
+  timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -42,14 +51,19 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
 
-    if (!config.hideLoader) {
+    const method = config.method?.toUpperCase();
+    const shouldLoad = !config.hideLoader && (isMutation(method) || config.showLoader);
+    if (shouldLoad) {
+      config._loaderTriggered = true;
       store.dispatch(startLoading());
     }
 
     return config;
   },
   (error) => {
-    store.dispatch(stopLoading());
+    if (error?.config?._loaderTriggered) {
+      store.dispatch(stopLoading());
+    }
     return Promise.reject(error);
   }
 );
@@ -62,7 +76,7 @@ api.interceptors.response.use(
       console.log('[API RES SUCCESS]', config.method?.toUpperCase(), config.url, response.status);
     }
 
-    if (!config.hideLoader) {
+    if (config._loaderTriggered) {
       store.dispatch(stopLoading());
     }
 
@@ -87,7 +101,7 @@ api.interceptors.response.use(
       );
     }
 
-    if (!config.hideLoader) {
+    if (config._loaderTriggered) {
       store.dispatch(stopLoading());
     }
 

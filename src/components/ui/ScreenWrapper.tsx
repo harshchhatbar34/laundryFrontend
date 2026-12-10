@@ -47,7 +47,7 @@ const ScreenWrapper: React.FC<ScreenWrapperProps> = ({
     >
       <StatusBar
         barStyle={barStyle}
-        {...({ backgroundColor: bgColor, translucent: false } as any)}
+        {...({ backgroundColor: 'transparent', translucent: true } as any)}
       />
       {children}
     </View>

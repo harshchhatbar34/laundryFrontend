@@ -30,7 +30,7 @@ import LogoutModal from '../../components/LogoutModal';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const AVATAR_COLORS = ['#EF4444', '#8B5CF6', '#6366F1', '#F59E0B', '#10B981'];
+const AVATAR_COLORS = ['#06B5D4', '#38BDF8', '#A7F3D0', '#22C55E', '#0891B2'];
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -508,7 +508,7 @@ export default function AdminProfileScreen({ navigation }: Props) {
             <SectionHeader
               icon="grid-outline"
               title="Platform Quick Actions"
-              iconColor="#8B5CF6"
+              iconColor="#06B5D4"
               textColor={c.textPrimary}
               borderColor={c.divider}
             />
@@ -516,8 +516,8 @@ export default function AdminProfileScreen({ navigation }: Props) {
             <QuickAction
               icon="people-outline"
               label="Manage Owners"
-              iconBg="#8B5CF620"
-              iconColor="#8B5CF6"
+              iconBg="rgba(6, 181, 212, 0.12)"
+              iconColor="#06B5D4"
               textColor={c.textPrimary}
               mutedColor={c.textMuted}
               dividerColor={c.divider}
@@ -528,8 +528,8 @@ export default function AdminProfileScreen({ navigation }: Props) {
             <QuickAction
               icon="bar-chart-outline"
               label="View Platform Stats"
-              iconBg="#6366F120"
-              iconColor="#6366F1"
+              iconBg="rgba(56, 189, 248, 0.12)"
+              iconColor="#38BDF8"
               textColor={c.textPrimary}
               mutedColor={c.textMuted}
               dividerColor={c.divider}
@@ -540,8 +540,8 @@ export default function AdminProfileScreen({ navigation }: Props) {
             <QuickAction
               icon="person-add-outline"
               label="Manage Customers"
-              iconBg="#10B98120"
-              iconColor="#10B981"
+              iconBg="rgba(34, 197, 94, 0.12)"
+              iconColor="#22C55E"
               textColor={c.textPrimary}
               mutedColor={c.textMuted}
               dividerColor="transparent"

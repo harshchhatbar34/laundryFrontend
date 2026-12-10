@@ -43,7 +43,7 @@ export default function SplashScreen({ navigation }: Props) {
         </View>
       </Animated.View>
       <View style={styles.loader}>
-        <FreshSpinLoader size="medium" color="#FFFFFF" showDots={false} />
+        <FreshSpinLoader size="medium" color="#FFFFFF" showDots={false} message="" />
       </View>
     </LinearGradient>
   );

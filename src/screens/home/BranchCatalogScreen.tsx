@@ -1,19 +1,19 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import * as Haptics from 'expo-haptics';
 import ScreenWrapper from '../../components/ui/ScreenWrapper';
 import Header from '../../components/ui/Header';
 import Card from '../../components/ui/Card';
-import Button from '../../components/ui/Button';
 import { useTheme } from '../../theme/ThemeContext';
-import { addToCart } from '../../store/slices/orderSlice';
+import { addToCart, updateCartQuantity, removeFromCart } from '../../store/slices/orderSlice';
 import { showToast } from '../../store/slices/uiSlice';
 import { formatPrice } from '../../utils/helpers';
 import { SERVICE_ICONS } from '../../utils/constants';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { HomeStackParamList } from '../../navigation/CustomerTabs';
-import { AppDispatch } from '../../store';
+import { AppDispatch, RootState } from '../../store';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'BranchCatalog'>;
 
@@ -25,8 +25,9 @@ export default function BranchCatalogScreen({ route, navigation }: Props) {
   const scrollRef = useRef<any>(null);
   const [selectedService, setSelectedService] = useState<any>(null);
   const [serviceDropdownOpen, setServiceDropdownOpen] = useState(false);
-  // Map of selected items: { [itemId]: { item: any, quantity: number } }
-  const [selectedItems, setSelectedItems] = useState<Record<string, { item: any; quantity: number }>>({});
+
+  // Redux Cart
+  const cart = useSelector((s: RootState) => s.orders.cart);
 
   // Extract services and master items
   const services = useMemo(() => masters?.services || [], [masters]);
@@ -73,81 +74,85 @@ export default function BranchCatalogScreen({ route, navigation }: Props) {
     });
   }, [selectedService, allMasterItems]);
 
-  const toggleSelectItem = (item: any) => {
-    setSelectedItems((prev) => {
-      const copy = { ...prev };
-      if (copy[item._id]) {
-        delete copy[item._id];
-      } else {
-        copy[item._id] = { item, quantity: 1 };
-      }
-      return copy;
-    });
+  // Check quantity of an item in the cart for the current selected service
+  const getCartQuantity = (item: any) => {
+    if (!selectedService) return 0;
+    const match = cart.find(
+      (c) =>
+        (c.item === item._id || c.name === item.name) &&
+        (c.service === selectedService._id || c.serviceName === selectedService.name)
+    );
+    return match ? match.quantity : 0;
   };
 
-  const updateItemQty = (itemId: string, delta: number) => {
-    setSelectedItems((prev) => {
-      const current = prev[itemId];
-      if (!current) return prev;
-      const newQty = current.quantity + delta;
-      if (newQty <= 0) {
-        const copy = { ...prev };
-        delete copy[itemId];
-        return copy;
-      }
-      return {
-        ...prev,
-        [itemId]: { ...current, quantity: newQty },
-      };
-    });
-  };
-
-  const selectedItemsList = useMemo(() => Object.values(selectedItems), [selectedItems]);
-
-  const totalItemsCount = useMemo(() => {
-    return selectedItemsList.reduce((sum, entry) => sum + entry.quantity, 0);
-  }, [selectedItemsList]);
-
-  const totalEstimatedPrice = useMemo(() => {
-    return selectedItemsList.reduce((sum, entry) => sum + entry.item.price * entry.quantity, 0);
-  }, [selectedItemsList]);
-
-  const handleAddToCart = () => {
-    if (!selectedService) {
-      dispatch(showToast({ type: 'warning', message: 'Please select a service' }));
-      return;
-    }
-    if (selectedItemsList.length === 0) {
-      dispatch(showToast({ type: 'warning', message: 'Please select at least one item' }));
-      return;
+  // Add item directly to the Redux cart
+  const handleAddToCart = (item: any) => {
+    if (!selectedService) return;
+    if (Platform.OS === 'ios') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     }
 
-    selectedItemsList.forEach(({ item, quantity: itemQty }) => {
-      dispatch(
-        addToCart({
-          service: selectedService._id,
-          serviceName: selectedService.name,
-          item: item._id,
-          itemName: item.name,
-          quantity: itemQty,
-          price: item.price,
-          name: item.name,
-        })
-      );
-    });
+    dispatch(
+      addToCart({
+        service: selectedService._id,
+        serviceName: selectedService.name,
+        item: item._id,
+        itemName: item.name,
+        name: item.name,
+        quantity: 1,
+        price: item.price,
+        branchId: branch?._id,
+        branchName: branch?.name,
+      })
+    );
 
     dispatch(
       showToast({
         type: 'success',
-        message: `Added ${totalItemsCount} ${totalItemsCount === 1 ? 'item' : 'items'} (${selectedService.name}) to cart`,
+        message: `${item.name} added to cart`,
       })
     );
-
-    // Reset selections for next item
-    setSelectedService(null);
-    setServiceDropdownOpen(false);
-    setSelectedItems({});
   };
+
+  // Update item quantity directly in the Redux cart (+1 or -1)
+  const handleUpdateQty = (item: any, delta: number) => {
+    if (!selectedService) return;
+    if (Platform.OS === 'ios') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
+
+    const index = cart.findIndex(
+      (c) =>
+        (c.item === item._id || c.name === item.name) &&
+        (c.service === selectedService._id || c.serviceName === selectedService.name)
+    );
+
+    if (index === -1 && delta > 0) {
+      handleAddToCart(item);
+      return;
+    }
+
+    if (index !== -1) {
+      const currentQty = cart[index].quantity;
+      const newQty = currentQty + delta;
+      if (newQty <= 0) {
+        dispatch(removeFromCart(index));
+        dispatch(
+          showToast({
+            type: 'info',
+            message: `${item.name} removed from cart`,
+          })
+        );
+      } else {
+        dispatch(updateCartQuantity({ index, quantity: newQty }));
+      }
+    }
+  };
+
+  // Total cart count & price for badge / header cart button
+  const totalCartCount = useMemo(() => {
+    return cart.reduce((sum, c) => sum + (c.quantity || 1), 0);
+  }, [cart]);
 
   return (
     <ScreenWrapper edges={[]}>      
@@ -156,6 +161,20 @@ export default function BranchCatalogScreen({ route, navigation }: Props) {
         subtitle={`${branch?.addressLine || ''}, ${branch?.city || ''}`}
         showBack
         onBack={() => navigation.goBack()}
+        rightAction={
+          totalCartCount > 0 ? (
+            <TouchableOpacity
+              onPress={() => navigation.navigate('Cart')}
+              style={styles.headerCartBtn}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="cart" size={20} color="#FFFFFF" />
+              <View style={styles.headerBadge}>
+                <Text style={styles.headerBadgeText}>{totalCartCount}</Text>
+              </View>
+            </TouchableOpacity>
+          ) : undefined
+        }
       />
 
       <ScrollView
@@ -187,11 +206,11 @@ export default function BranchCatalogScreen({ route, navigation }: Props) {
           <Text style={[styles.sectionTitle, { color: theme.colors.textPrimary }]}>
             {selectedService ? 'Selected Service' : '1. Select Service'}
           </Text>
-          {!selectedService && (
+          {!selectedService ? (
             <Text style={[theme.typography.caption, { color: theme.colors.textSecondary }]}>
               {services.length} services available
             </Text>
-          )}
+          ) : null}
         </View>
 
         {/* When a service is selected: Show Dropdown Selector */}
@@ -222,13 +241,13 @@ export default function BranchCatalogScreen({ route, navigation }: Props) {
                   <Text style={[styles.selectedServiceName, { color: theme.colors.textPrimary }]}>
                     {selectedService.name}
                   </Text>
-                  {selectedService.discount > 0 && (
+                  {Boolean(selectedService.discount && selectedService.discount > 0) ? (
                     <View style={[styles.discountTag, { backgroundColor: theme.colors.successBg }]}>
                       <Text style={[styles.discountTagText, { color: theme.colors.success }]}>
                         {selectedService.discount}% OFF
                       </Text>
                     </View>
-                  )}
+                  ) : null}
                 </View>
               </View>
 
@@ -243,7 +262,7 @@ export default function BranchCatalogScreen({ route, navigation }: Props) {
             </TouchableOpacity>
 
             {/* Expanded Dropdown Options to easily switch services */}
-            {serviceDropdownOpen && (
+            {serviceDropdownOpen ? (
               <View
                 style={[
                   styles.dropdownMenu,
@@ -267,7 +286,6 @@ export default function BranchCatalogScreen({ route, navigation }: Props) {
                       ]}
                       onPress={() => {
                         setSelectedService(s);
-                        setSelectedItems({});
                         setServiceDropdownOpen(false);
                         setTimeout(() => {
                           scrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -290,11 +308,11 @@ export default function BranchCatalogScreen({ route, navigation }: Props) {
                         >
                           {s.name}
                         </Text>
-                        {hasDiscount && (
+                        {Boolean(hasDiscount) ? (
                           <Text style={{ fontSize: 11, color: theme.colors.success, fontWeight: '700' }}>
                             {s.discount}% discount applied
                           </Text>
-                        )}
+                        ) : null}
                       </View>
                       {isCurrent ? (
                         <Ionicons name="checkmark-circle" size={20} color={theme.colors.primary} />
@@ -305,14 +323,14 @@ export default function BranchCatalogScreen({ route, navigation }: Props) {
                   );
                 })}
               </View>
-            )}
+            ) : null}
           </View>
         ) : (
           /* When NO service is selected: Keep the current Select Service grid */
           <View style={styles.serviceGrid}>
             {services.map((s: any) => {
               const emoji = (SERVICE_ICONS as any)[s.name] || (SERVICE_ICONS as any).default || '🧺';
-              const hasDiscount = s.discount && s.discount > 0;
+              const hasDiscount = Boolean(s.discount && s.discount > 0);
               return (
                 <TouchableOpacity
                   key={s._id}
@@ -323,7 +341,6 @@ export default function BranchCatalogScreen({ route, navigation }: Props) {
                   onPress={() => {
                     setSelectedService(s);
                     setServiceDropdownOpen(false);
-                    setSelectedItems({});
                     setTimeout(() => {
                       scrollRef.current?.scrollTo({ y: 0, animated: true });
                     }, 50);
@@ -354,7 +371,7 @@ export default function BranchCatalogScreen({ route, navigation }: Props) {
         )}
 
         {/* 2. Select Items — ONLY SHOWN WHEN A SERVICE IS SELECTED */}
-        {selectedService && (
+        {selectedService ? (
           <View style={{ marginTop: 24 }}>
             <View style={styles.sectionHeaderRow}>
               <Text style={[styles.sectionTitle, { color: theme.colors.textPrimary }]}>
@@ -374,44 +391,108 @@ export default function BranchCatalogScreen({ route, navigation }: Props) {
             ) : (
               <View style={styles.clothGrid}>
                 {availableItems.map((item: any) => {
-                  const isSelected = !!selectedItems[item._id];
+                  const qty = getCartQuantity(item);
+                  const isInCart = qty > 0;
+
                   return (
                     <TouchableOpacity
                       key={item._id}
                       style={[
                         styles.clothCard,
                         {
-                          backgroundColor: isSelected ? theme.colors.primaryBg : theme.colors.surface,
-                          borderColor: isSelected ? theme.colors.primary : theme.colors.border,
-                          borderWidth: isSelected ? 2 : 1,
+                          backgroundColor: isInCart ? theme.colors.primaryBg : theme.colors.surface,
+                          borderColor: isInCart ? theme.colors.primary : theme.colors.border,
+                          borderWidth: isInCart ? 1.5 : 1,
                         },
                       ]}
-                      onPress={() => toggleSelectItem(item)}
-                      activeOpacity={0.75}
+                      onPress={() => {
+                        if (!isInCart) {
+                          handleAddToCart(item);
+                        }
+                      }}
+                      activeOpacity={isInCart ? 1 : 0.75}
                     >
                       <View style={styles.clothHeader}>
                         <Text
                           style={[
                             styles.clothName,
-                            { color: isSelected ? theme.colors.primary : theme.colors.textPrimary, fontWeight: isSelected ? '700' : '600' },
+                            {
+                              color: isInCart ? theme.colors.primary : theme.colors.textPrimary,
+                              fontWeight: isInCart ? '700' : '600',
+                            },
                           ]}
-                          numberOfLines={1}
+                          numberOfLines={2}
                         >
                           {item.name}
                         </Text>
-                        <View style={[styles.checkCircle, { borderColor: isSelected ? theme.colors.primary : theme.colors.border, backgroundColor: isSelected ? theme.colors.primary : 'transparent' }]}>
-                          {isSelected && <Ionicons name="checkmark" size={12} color="#FFF" />}
-                        </View>
                       </View>
 
-                      <View style={styles.clothPriceRow}>
-                        <Text style={[styles.clothPrice, { color: theme.colors.primary }]}>
-                          {formatPrice(item.price)}
-                        </Text>
-                        {item.discount > 0 && item.basePrice !== item.price && (
-                          <Text style={styles.clothStrikePrice}>
-                            ₹{item.basePrice}
+                      <View style={styles.clothActionRow}>
+                        <View style={styles.clothPriceCol}>
+                          <Text style={[styles.clothPrice, { color: theme.colors.primary }]}>
+                            {formatPrice(item.price)}
                           </Text>
+                          {Boolean(item.discount && item.discount > 0 && item.basePrice !== item.price) ? (
+                            <Text style={styles.clothStrikePrice}>
+                              ₹{item.basePrice}
+                            </Text>
+                          ) : null}
+                        </View>
+
+                        {/* In place of check mark: Quantity Stepper if in cart, or '+ Add' button */}
+                        {isInCart ? (
+                          <View
+                            style={[
+                              styles.inCardStepper,
+                              {
+                                backgroundColor: theme.colors.surface,
+                                borderColor: theme.colors.primary,
+                              },
+                            ]}
+                          >
+                            <TouchableOpacity
+                              onPress={() => handleUpdateQty(item, -1)}
+                              style={styles.inCardStepBtn}
+                              activeOpacity={0.7}
+                              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                            >
+                              <Ionicons
+                                name={qty === 1 ? 'trash-outline' : 'remove'}
+                                size={13}
+                                color={qty === 1 ? theme.colors.error : theme.colors.textPrimary}
+                              />
+                            </TouchableOpacity>
+
+                            <Text style={[styles.inCardStepQty, { color: theme.colors.primary }]}>
+                              {qty}
+                            </Text>
+
+                            <TouchableOpacity
+                              onPress={() => handleUpdateQty(item, 1)}
+                              style={[styles.inCardStepBtn, { backgroundColor: theme.colors.primary }]}
+                              activeOpacity={0.7}
+                              hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                            >
+                              <Ionicons name="add" size={13} color="#FFF" />
+                            </TouchableOpacity>
+                          </View>
+                        ) : (
+                          <TouchableOpacity
+                            onPress={() => handleAddToCart(item)}
+                            style={[
+                              styles.inCardAddBtn,
+                              {
+                                backgroundColor: theme.colors.primaryBg,
+                                borderColor: theme.colors.primary,
+                              },
+                            ]}
+                            activeOpacity={0.75}
+                          >
+                            <Ionicons name="add" size={14} color={theme.colors.primary} />
+                            <Text style={[styles.inCardAddText, { color: theme.colors.primary }]}>
+                              Add
+                            </Text>
+                          </TouchableOpacity>
                         )}
                       </View>
                     </TouchableOpacity>
@@ -420,132 +501,7 @@ export default function BranchCatalogScreen({ route, navigation }: Props) {
               </View>
             )}
           </View>
-        )}
-
-        {/* 3. Selection Summary and Add to Cart — ONLY WHEN AT LEAST 1 ITEM SELECTED */}
-        {selectedService && selectedItemsList.length > 0 && (
-          <Card style={[styles.summaryCard, { borderColor: theme.colors.primary + '35' }]} padding="none">
-            {/* Summary Card Header */}
-            <View style={[styles.summaryHeader, { borderBottomColor: theme.colors.border }]}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={[styles.summaryIconCircle, { backgroundColor: theme.colors.primaryBg }]}>
-                  <Ionicons name="basket-outline" size={18} color={theme.colors.primary} />
-                </View>
-                <View>
-                  <Text style={[styles.summaryTitle, { color: theme.colors.textPrimary }]}>
-                    Selection Summary
-                  </Text>
-                  <Text style={[styles.summarySubtitle, { color: theme.colors.textSecondary }]}>
-                    {selectedService.name}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={[styles.itemsCountBadge, { backgroundColor: theme.colors.primaryBg }]}>
-                <Text style={[styles.itemsCountText, { color: theme.colors.primary }]}>
-                  {totalItemsCount} {totalItemsCount === 1 ? 'item' : 'items'}
-                </Text>
-              </View>
-            </View>
-
-            {/* List of Selected Items */}
-            <View style={styles.summaryItemsContainer}>
-              {selectedItemsList.map(({ item, quantity: itemQty }) => (
-                <View
-                  key={item._id}
-                  style={[
-                    styles.summaryItemCard,
-                    {
-                      backgroundColor: theme.colors.surfaceVariant + '35',
-                      borderColor: theme.colors.border,
-                    },
-                  ]}
-                >
-                  <View style={styles.summaryItemTop}>
-                    <View style={{ flex: 1, marginRight: 12 }}>
-                      <Text style={[styles.summaryItemName, { color: theme.colors.textPrimary }]} numberOfLines={1}>
-                        {item.name}
-                      </Text>
-                      <View style={styles.summaryItemPriceRow}>
-                        <Text style={[styles.summaryUnitPrice, { color: theme.colors.textSecondary }]}>
-                          {formatPrice(item.price)} each
-                        </Text>
-                        {item.discount > 0 && item.basePrice !== item.price && (
-                          <Text style={styles.summaryItemStrike}>
-                            ₹{item.basePrice}
-                          </Text>
-                        )}
-                      </View>
-                    </View>
-
-                    <Text style={[styles.summaryItemTotal, { color: theme.colors.primary }]}>
-                      {formatPrice(item.price * itemQty)}
-                    </Text>
-                  </View>
-
-                  <View style={[styles.summaryItemBottom, { borderTopColor: theme.colors.border + '60' }]}>
-                    <Text style={[styles.summaryQtyLabel, { color: theme.colors.textMuted }]}>
-                      Quantity
-                    </Text>
-
-                    <View style={[styles.stepperContainer, { borderColor: theme.colors.border, backgroundColor: theme.colors.surface }]}>
-                      <TouchableOpacity
-                        onPress={() => updateItemQty(item._id, -1)}
-                        style={styles.stepperBtn}
-                        activeOpacity={0.7}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      >
-                        <Ionicons
-                          name={itemQty === 1 ? 'trash-outline' : 'remove'}
-                          size={15}
-                          color={itemQty === 1 ? theme.colors.error : theme.colors.textPrimary}
-                        />
-                      </TouchableOpacity>
-
-                      <Text style={[styles.stepperQty, { color: theme.colors.textPrimary }]}>
-                        {itemQty}
-                      </Text>
-
-                      <TouchableOpacity
-                        onPress={() => updateItemQty(item._id, 1)}
-                        style={[styles.stepperBtn, { backgroundColor: theme.colors.primary }]}
-                        activeOpacity={0.7}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      >
-                        <Ionicons name="add" size={15} color="#FFF" />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                </View>
-              ))}
-            </View>
-
-            {/* Summary Footer with Total and Add to Cart */}
-            <View style={[styles.summaryFooter, { borderTopColor: theme.colors.border, backgroundColor: theme.colors.surface }]}>
-              <View style={styles.summaryTotalRow}>
-                <View>
-                  <Text style={[styles.summaryTotalLabel, { color: theme.colors.textSecondary }]}>
-                    Total Amount
-                  </Text>
-                  <Text style={[styles.summaryTotalSubtitle, { color: theme.colors.textMuted }]}>
-                    {selectedItemsList.length} {selectedItemsList.length === 1 ? 'item' : 'items'} ({totalItemsCount} pcs)
-                  </Text>
-                </View>
-
-                <Text style={[styles.summaryTotalPrice, { color: theme.colors.primary }]}>
-                  {formatPrice(totalEstimatedPrice)}
-                </Text>
-              </View>
-
-              <Button
-                title={selectedItemsList.length > 1 ? `Add to Cart (${totalItemsCount} items)` : 'Add to Cart'}
-                onPress={handleAddToCart}
-                icon="cart-outline"
-                style={styles.addBtn}
-              />
-            </View>
-          </Card>
-        )}
+        ) : null}
       </ScrollView>
     </ScreenWrapper>
   );
@@ -666,6 +622,36 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
 
+  // Header Cart Button
+  headerCartBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  headerBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#EF4444',
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  headerBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+
   // Cloth / Item selection grid
   clothGrid: {
     flexDirection: 'row',
@@ -674,42 +660,74 @@ const styles = StyleSheet.create({
   },
   clothCard: {
     width: '48%',
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 12,
-    marginBottom: 10,
+    marginBottom: 12,
+    justifyContent: 'space-between',
+    minHeight: 96,
   },
   clothHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     marginBottom: 8,
   },
   clothName: {
     fontSize: 14,
-    flex: 1,
-    marginRight: 6,
+    lineHeight: 18,
   },
-  checkCircle: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  clothPriceRow: {
+  clothActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  clothPriceCol: {
+    flex: 1,
+    justifyContent: 'center',
+    marginRight: 6,
   },
   clothPrice: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '800',
   },
   clothStrikePrice: {
-    fontSize: 12,
+    fontSize: 10,
     color: '#94A3B8',
     textDecorationLine: 'line-through',
+    marginTop: 1,
+  },
+  inCardAddBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    height: 28,
+  },
+  inCardAddText: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginLeft: 3,
+  },
+  inCardStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    overflow: 'hidden',
+    height: 28,
+  },
+  inCardStepBtn: {
+    width: 26,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inCardStepQty: {
+    fontSize: 13,
+    fontWeight: '700',
+    minWidth: 20,
+    textAlign: 'center',
   },
 
   // Common tags
@@ -721,144 +739,5 @@ const styles = StyleSheet.create({
   discountTagText: {
     fontSize: 10,
     fontWeight: '700',
-  },
-
-  // Summary Card
-  summaryCard: {
-    marginTop: 26,
-    marginBottom: 20,
-    borderWidth: 1.5,
-    borderRadius: 20,
-    overflow: 'hidden',
-    elevation: 3,
-    shadowColor: '#0284C7',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-  },
-  summaryHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-  },
-  summaryIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  summaryTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  summarySubtitle: {
-    fontSize: 12,
-    marginTop: 1,
-  },
-  itemsCountBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  itemsCountText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  summaryItemsContainer: {
-    padding: 14,
-    gap: 10,
-  },
-  summaryItemCard: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 12,
-  },
-  summaryItemTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  summaryItemName: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  summaryItemPriceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 3,
-  },
-  summaryUnitPrice: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  summaryItemStrike: {
-    fontSize: 11,
-    color: '#94A3B8',
-    textDecorationLine: 'line-through',
-  },
-  summaryItemTotal: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  summaryItemBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-  },
-  summaryQtyLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  stepperContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 10,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  stepperBtn: {
-    width: 32,
-    height: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepperQty: {
-    fontSize: 14,
-    fontWeight: '700',
-    minWidth: 28,
-    textAlign: 'center',
-  },
-  summaryFooter: {
-    padding: 16,
-    borderTopWidth: 1,
-    gap: 14,
-  },
-  summaryTotalRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  summaryTotalLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  summaryTotalSubtitle: {
-    fontSize: 11,
-    marginTop: 2,
-  },
-  summaryTotalPrice: {
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  addBtn: {
-    width: '100%',
   },
 });

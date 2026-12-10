@@ -1,11 +1,11 @@
 // FreshWash — GlobalOverlay Component
 // Full-screen loading overlay with BubbleLoader + Toast notifications
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { useTheme } from '../theme/ThemeContext';
-import { hideToast } from '../store/slices/uiSlice';
+import { hideToast, resetLoading } from '../store/slices/uiSlice';
 import Toast from './ui/Toast';
 import FreshSpinLoader from './ui/FreshSpinLoader';
 import { RootState } from '../store';
@@ -14,6 +14,19 @@ const GlobalOverlay = () => {
   const dispatch = useDispatch();
   const { theme } = useTheme();
   const { isLoading, toast } = useSelector((state: RootState) => state.ui);
+
+  // Watchdog auto-dismiss timer: never trap user in blocking loader for > 8s
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    if (isLoading) {
+      timer = setTimeout(() => {
+        dispatch(resetLoading());
+      }, 8000);
+    }
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [isLoading, dispatch]);
 
   return (
     <>
@@ -34,9 +47,8 @@ const GlobalOverlay = () => {
           >
             <FreshSpinLoader
               size="medium"
-              message="Freshening Up"
               subtitle="Gentle care in motion"
-              showDots={true}
+              showDots={false}
             />
           </View>
         </View>
@@ -62,10 +74,10 @@ const styles = StyleSheet.create({
   },
   loaderCard: {
     paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 18,
-    minWidth: 156,
-    minHeight: 138,
+    paddingTop: 14,
+    paddingBottom: 16,
+    minWidth: 150,
+    minHeight: 124,
     alignItems: 'center',
     justifyContent: 'center',
   },

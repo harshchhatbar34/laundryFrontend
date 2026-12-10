@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, FlatList, Switch, TouchableOpacity, RefreshControl, StyleSheet } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, RefreshControl, StyleSheet } from 'react-native';
 import { useDispatch } from 'react-redux';
 import { showToast } from '../../store/slices/uiSlice';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,6 +7,7 @@ import ScreenWrapper from '../../components/ui/ScreenWrapper';
 import Header from '../../components/ui/Header';
 import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
+import Toggle from '../../components/ui/Toggle';
 import FadeSlideIn from '../../animations/FadeSlideIn';
 import { useTheme } from '../../theme/ThemeContext';
 import { getHelpers, toggleHelper } from '../../api/owner';
@@ -53,9 +54,7 @@ export default function HelperManagementScreen({ navigation }: Props) {
             <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>{item.name}</Text>
             <Text style={[theme.typography.caption, { color: theme.colors.textSecondary }]}>{item.email}</Text>
           </View>
-          <Switch value={item.isActive} onValueChange={(v) => handleToggle(item._id, v)}
-            trackColor={{ false: theme.colors.border, true: theme.colors.success + '40' }}
-            thumbColor={item.isActive ? theme.colors.success : theme.colors.textMuted} />
+          <Toggle value={item.isActive} onValueChange={(v) => handleToggle(item._id, v)} />
         </View>
       </Card>
     </FadeSlideIn>

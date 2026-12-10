@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useCallback } from 'react';
 import { View, ActivityIndicator, Linking } from 'react-native';
-import { NavigationContainer, NavigationContainerRef } from '@react-navigation/native';
+import { NavigationContainer } from '@react-navigation/native';
+import { navigationRef } from './navigationRef';
 import { useSelector, useDispatch } from 'react-redux';
 import { loadUser } from '../store/slices/authSlice';
 import { loadSavedTheme } from '../store/slices/themeSlice';
@@ -23,7 +24,6 @@ export default function AppNavigator() {
   const { isLoggedIn, user } = useSelector((state: RootState) => state.auth);
   const { theme } = useTheme();
   const [isReady, setIsReady] = React.useState(false);
-  const navigationRef = useRef<NavigationContainerRef<any>>(null);
 
   console.log('[STARTUP] AppNavigator rendering, isReady=', isReady, 'isLoggedIn=', isLoggedIn);
 

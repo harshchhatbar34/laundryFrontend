@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Platform } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { Platform } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useTheme } from '../theme/ThemeContext';
 import { getOwnerOrders } from '../api/owner';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getTabScreenOptions } from './navigationRef';
 import { LivingTabBarItem } from '../components/ui/LivingTabBarItem';
 
 import OwnerDashboardScreen from '../screens/owner/OwnerDashboardScreen';
@@ -21,6 +21,8 @@ import OwnerStatsScreen from '../screens/owner/OwnerStatsScreen';
 import OwnerSettingsScreen from '../screens/owner/OwnerSettingsScreen';
 import OwnerProfileScreen from '../screens/owner/OwnerProfileScreen';
 import CustomerManagementScreen from '../screens/admin/CustomerManagementScreen';
+import ClosingNoticeScreen from '../screens/owner/ClosingNoticeScreen';
+import OwnerOffersScreen from '../screens/owner/OwnerOffersScreen';
 
 export type OwnerDashStackParamList = {
   OwnerDashboardMain: undefined;
@@ -38,8 +40,10 @@ export type OwnerOrderStackParamList = {
 
 export type OwnerSettingsStackParamList = {
   OwnerSettingsMain: undefined;
+  OwnerOffers: undefined;
+  ClosingNotice: undefined;
   BranchList: undefined;
-  AddBranch: { branchId?: string } | undefined;
+  AddBranch: { branchId?: string; branch?: any } | undefined;
   ProfileMain: undefined;
   HelperManagement: undefined;
   AddHelper: undefined;
@@ -92,6 +96,8 @@ function OwnerSettingsStackScreen() {
   return (
     <SettingsStack.Navigator id="OwnerSettingsStack" screenOptions={{ headerShown: false }}>
       <SettingsStack.Screen name="OwnerSettingsMain" component={OwnerSettingsScreen} />
+      <SettingsStack.Screen name="OwnerOffers" component={OwnerOffersScreen} />
+      <SettingsStack.Screen name="ClosingNotice" component={ClosingNoticeScreen} />
       <SettingsStack.Screen name="BranchList" component={BranchListScreen as any} />
       <SettingsStack.Screen name="AddBranch" component={AddBranchScreen} />
       <SettingsStack.Screen name="ProfileMain" component={OwnerProfileScreen} />
@@ -104,10 +110,8 @@ function OwnerSettingsStackScreen() {
 }
 
 export default function OwnerTabs() {
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const rawHeight = Platform.OS === 'ios' ? 58 : 64;
-  const tabBarHeight = rawHeight + insets.bottom;
   const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
@@ -129,36 +133,8 @@ export default function OwnerTabs() {
   return (
     <Tab.Navigator
       id="OwnerTabs"
-      screenOptions={{
-        headerShown: false,
-        tabBarShowLabel: false,
-        tabBarItemStyle: {
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingBottom: 0,
-          paddingTop: 0,
-        },
-        tabBarIconStyle: {
-          width: '100%',
-          height: 48,
-          alignItems: 'center',
-          justifyContent: 'center',
-        },
-        tabBarStyle: {
-          backgroundColor: theme.colors.tabBar,
-          borderTopColor: theme.colors.border,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          paddingBottom: insets.bottom,
-          paddingTop: 4,
-          height: tabBarHeight,
-          elevation: 0,
-          shadowColor: 'transparent',
-          shadowOffset: { width: 0, height: 0 },
-          shadowOpacity: 0,
-          shadowRadius: 0,
-        },
-      }}
+      backBehavior="history"
+      screenOptions={getTabScreenOptions(theme.colors.tabBar, theme.colors.border, insets.bottom, Platform.OS === 'ios' ? 58 : 64)}
     >
       <Tab.Screen
         name="Dashboard"

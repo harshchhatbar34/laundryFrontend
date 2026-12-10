@@ -143,6 +143,7 @@ const SearchBar: React.FC<SearchBarProps> = ({
         selectionColor={theme.colors.primary}
         returnKeyType="search"
         autoCorrect={false}
+        spellCheck={false}
         style={[
           styles.input,
           theme.typography.body,

@@ -50,9 +50,14 @@ export default function AddressListScreen({ route, navigation }: Props) {
   const renderItem = ({ item, index }: { item: any; index: number }) => (
     <FadeSlideIn delay={index * 60}>
       <TouchableOpacity
-        activeOpacity={isSelecting ? 0.7 : 1}
-        onPress={() => handleSelectAddress(item)}
-        disabled={!isSelecting}
+        activeOpacity={0.7}
+        onPress={() => {
+          if (isSelecting) {
+            handleSelectAddress(item);
+          } else {
+            navigation.navigate('AddAddress', { address: item, addressId: item._id });
+          }
+        }}
       >
         <Card style={{ marginBottom: 12 }} padding="medium">
           <View style={styles.row}>
@@ -65,9 +70,16 @@ export default function AddressListScreen({ route, navigation }: Props) {
                 {item.addressLine1}{item.city ? `, ${item.city}` : ''}{item.pincode ? ` - ${item.pincode}` : ''}
               </Text>
             </View>
-            {!isSelecting && (
+            {!isSelecting ? (
               <TouchableOpacity onPress={() => handleDelete(item._id)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                 <Ionicons name="trash-outline" size={20} color={theme.colors.error} />
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                onPress={() => navigation.navigate('AddAddress', { address: item, addressId: item._id })}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="create-outline" size={20} color={theme.colors.primary} />
               </TouchableOpacity>
             )}
           </View>

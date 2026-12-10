@@ -141,7 +141,7 @@ const InfoRow: React.FC<InfoRowProps> = ({ icon, iconBg, label, value, valueColo
   );
 };
 
-const AVATAR_PALETTE = ['#F59E0B', '#10B981', '#6366F1', '#EC4899', '#8B5CF6'];
+const AVATAR_PALETTE = ['#06B5D4', '#38BDF8', '#A7F3D0', '#22C55E', '#0891B2'];
 
 export default function HelperProfileScreen({ navigation }: Props) {
   const { theme } = useTheme();
@@ -267,7 +267,7 @@ export default function HelperProfileScreen({ navigation }: Props) {
               <View
                 style={[
                   styles.statusDot,
-                  { backgroundColor: isActive ? '#10B981' : '#EF4444' },
+                  { backgroundColor: isActive ? '#22C55E' : '#EF4444' },
                 ]}
               />
               <Text style={styles.statLabel}>{isActive ? 'Active' : 'Inactive'}</Text>
@@ -286,7 +286,7 @@ export default function HelperProfileScreen({ navigation }: Props) {
             <Card variant="elevated" padding="medium" style={styles.card}>
               <SectionHeader
                 icon="person-outline"
-                iconBg="#3B82F6"
+                iconBg="#06B5D4"
                 title="Contact Details"
                 subtitle="Update your name and phone number"
                 onEdit={handleToggleEdit}
@@ -324,19 +324,19 @@ export default function HelperProfileScreen({ navigation }: Props) {
                 <View style={styles.infoList}>
                   <InfoRow
                     icon="person-outline"
-                    iconBg="#3B82F6"
+                    iconBg="#06B5D4"
                     label="Name"
                     value={name}
                   />
                   <InfoRow
                     icon="mail-outline"
-                    iconBg="#8B5CF6"
+                    iconBg="#38BDF8"
                     label="Email"
                     value={email}
                   />
                   <InfoRow
                     icon="call-outline"
-                    iconBg="#10B981"
+                    iconBg="#22C55E"
                     label="Phone"
                     value={phone}
                   />
@@ -350,7 +350,7 @@ export default function HelperProfileScreen({ navigation }: Props) {
             <Card variant="elevated" padding="medium" style={styles.card}>
               <SectionHeader
                 icon="shield-checkmark-outline"
-                iconBg="#6366F1"
+                iconBg="#06B5D4"
                 title="Account Info"
                 subtitle="Read-only account details"
               />
@@ -366,27 +366,27 @@ export default function HelperProfileScreen({ navigation }: Props) {
                 />
                 <InfoRow
                   icon="construct-outline"
-                  iconBg="#F59E0B"
+                  iconBg="#38BDF8"
                   label="Role"
                   value="Helper"
-                  valueColor={theme.colors.warning}
+                  valueColor={theme.colors.secondary}
                 />
                 <InfoRow
                   icon="ellipse-outline"
-                  iconBg={isActive ? '#10B981' : '#EF4444'}
+                  iconBg={isActive ? '#22C55E' : '#EF4444'}
                   label="Status"
                   value={isActive ? 'Active' : 'Inactive'}
                   valueColor={isActive ? theme.colors.success : theme.colors.error}
                 />
                 <InfoRow
                   icon="business-outline"
-                  iconBg="#EC4899"
+                  iconBg="#38BDF8"
                   label="Tenant ID"
                   value={tenantId ? `…${tenantId.slice(-8)}` : '—'}
                 />
                 <InfoRow
                   icon="calendar-outline"
-                  iconBg="#0EA5E9"
+                  iconBg="#06B5D4"
                   label="Member Since"
                   value={
                     createdAt

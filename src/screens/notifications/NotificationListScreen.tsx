@@ -173,7 +173,7 @@ export default function NotificationListScreen({ navigation }: Props) {
       <FlatList
         data={notifications}
         renderItem={renderItem}
-        keyExtractor={(i) => i._id || String(Math.random())}
+        keyExtractor={(i, index) => i._id || `notif-${index}`}
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.colors.primary]} />

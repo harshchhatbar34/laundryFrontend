@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, FlatList, Switch, TouchableOpacity, RefreshControl, StyleSheet } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, RefreshControl, StyleSheet, ActivityIndicator } from 'react-native';
 import { useDispatch } from 'react-redux';
 import { showToast } from '../../store/slices/uiSlice';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,6 +7,7 @@ import ScreenWrapper from '../../components/ui/ScreenWrapper';
 import Header from '../../components/ui/Header';
 import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
+import Toggle from '../../components/ui/Toggle';
 import PulseGlow from '../../animations/PulseGlow';
 import FadeSlideIn from '../../animations/FadeSlideIn';
 import { useTheme } from '../../theme/ThemeContext';
@@ -24,6 +25,7 @@ export default function BranchListScreen({ navigation }: Props) {
   const dispatch = useDispatch();
   const [branches, setBranches] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [openingBranchId, setOpeningBranchId] = useState<string | null>(null);
 
   const fetch = useCallback(async (isSilent = false) => {
     try {
@@ -36,7 +38,10 @@ export default function BranchListScreen({ navigation }: Props) {
 
   useEffect(() => {
     fetch(branches.length > 0);
-    const u = navigation.addListener('focus', () => fetch(true));
+    const u = navigation.addListener('focus', () => {
+      setOpeningBranchId(null);
+      fetch(true);
+    });
     return u;
   }, [navigation, fetch]);
   const onRefresh = async () => { setRefreshing(true); await fetch(); setRefreshing(false); };
@@ -46,23 +51,41 @@ export default function BranchListScreen({ navigation }: Props) {
     catch (e) { dispatch(showToast({ type: 'error', message: 'Failed to update status' })); }
   };
 
-  const renderItem = ({ item, index }: { item: any; index: number }) => (
-    <FadeSlideIn delay={index * 60}>
-      <Card style={{ marginBottom: 12 }} padding="medium">
-        <View style={styles.row}>
-          <View style={{ flex: 1 }}>
-            <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>{item.name}</Text>
-            <Text style={[theme.typography.bodySmall, { color: theme.colors.textSecondary, marginTop: 2 }]}>
-              {item.addressLine}, {item.city}
-            </Text>
-            {item.phone && <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>📞 {item.phone}</Text>}
-          </View>
-          <View style={{ alignItems: 'center' }}>
-            {item.isLive && <PulseGlow size={8} color={theme.colors.success} />}
-            <Switch value={item.isLive} onValueChange={(v) => handleToggle(item._id, v)}
-              trackColor={{ false: theme.colors.border, true: theme.colors.success + '40' }}
-              thumbColor={item.isLive ? theme.colors.success : theme.colors.textMuted} />
-            <Text style={[theme.typography.caption, { color: item.isLive ? theme.colors.success : theme.colors.textMuted }]}>
+  const renderItem = ({ item, index }: { item: any; index: number }) => {
+    const isOpening = openingBranchId === (item._id || item.id);
+    return (
+      <FadeSlideIn delay={index * 60}>
+        <Card style={{ marginBottom: 12 }} padding="medium">
+          <View style={styles.row}>
+            <TouchableOpacity
+              style={{ flex: 1, paddingRight: 10, paddingVertical: 4 }}
+              activeOpacity={0.7}
+              onPress={() => {
+                setOpeningBranchId(item._id || item.id);
+                navigation.navigate('AddBranch', { branch: item, branchId: item._id || item.id });
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={[theme.typography.label, { color: theme.colors.textPrimary, flexShrink: 1 }]}>
+                  {item.name}
+                </Text>
+                {isOpening && (
+                  <ActivityIndicator size="small" color={theme.colors.primary} style={{ marginLeft: 8 }} />
+                )}
+              </View>
+              <Text style={[theme.typography.bodySmall, { color: theme.colors.textSecondary, marginTop: 2 }]}>
+                {[item.addressLine, item.landmark, item.city, item.pincode].filter(Boolean).join(', ')}
+              </Text>
+              {Boolean(item.phone) ? (
+                <Text style={[theme.typography.caption, { color: theme.colors.textMuted, marginTop: 2 }]}>
+                  📞 {item.phone}
+                </Text>
+              ) : null}
+            </TouchableOpacity>
+          <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+            {Boolean(item.isLive) ? <PulseGlow size={8} color={theme.colors.success} /> : null}
+            <Toggle value={item.isLive} onValueChange={(v) => handleToggle(item._id || item.id, v)} />
+            <Text style={[theme.typography.caption, { color: item.isLive ? theme.colors.success : theme.colors.textMuted, marginTop: 2 }]}>
               {item.isLive ? 'Live' : 'Closed'}
             </Text>
           </View>
@@ -70,6 +93,7 @@ export default function BranchListScreen({ navigation }: Props) {
       </Card>
     </FadeSlideIn>
   );
+};
 
   return (
     <ScreenWrapper edges={[]}>

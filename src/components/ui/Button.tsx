@@ -75,7 +75,7 @@ const Button: React.FC<ButtonProps> = ({
         return {
           gradient: true,
           gradientColors: theme.gradients.gold,
-          textColor: '#0B1E3B',
+          textColor: '#0F172A',
           shadow: theme.shadows.gold,
           backgroundColor: undefined,
           borderWidth: undefined,
@@ -193,7 +193,7 @@ const Button: React.FC<ButtonProps> = ({
         style={[fullWidth && { width: '100%' }, style] as any}
       >
         <LinearGradient
-          colors={(isDisabled ? [theme.colors.border, theme.colors.border] : variantStyle.gradientColors) as any}
+          colors={(isDisabled ? [theme.colors.disabled, theme.colors.disabled] : variantStyle.gradientColors) as any}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           style={[

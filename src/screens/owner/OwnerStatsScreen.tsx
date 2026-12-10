@@ -171,8 +171,8 @@ export default function OwnerStatsScreen({ route, navigation }: Props) {
           <View>
             <FadeSlideIn delay={0}><StatRow icon="receipt-outline" label="Total Orders" value={stats?.totalOrders || 0} /></FadeSlideIn>
             <FadeSlideIn delay={60}><StatRow icon="cash-outline" label="Revenue" value={formatPrice(stats?.totalRevenue || 0)} color={theme.colors.success} /></FadeSlideIn>
-            <FadeSlideIn delay={120}><StatRow icon="people-outline" label="Active Helpers" value={stats?.activeHelpers || 0} color="#8B5CF6" /></FadeSlideIn>
-            <FadeSlideIn delay={180}><StatRow icon="star-outline" label="Avg Rating" value={stats?.avgRating?.toFixed(1) || '0.0'} color="#F59E0B" /></FadeSlideIn>
+            <FadeSlideIn delay={120}><StatRow icon="people-outline" label="Active Helpers" value={stats?.activeHelpers || 0} color={theme.colors.secondary} /></FadeSlideIn>
+            <FadeSlideIn delay={180}><StatRow icon="star-outline" label="Avg Rating" value={stats?.avgRating?.toFixed(1) || '0.0'} color={theme.colors.primary} /></FadeSlideIn>
             <FadeSlideIn delay={240}><StatRow icon="checkmark-done-outline" label="Completed" value={stats?.completedOrders || 0} color={theme.colors.success} /></FadeSlideIn>
             <FadeSlideIn delay={300}><StatRow icon="close-circle-outline" label="Cancelled" value={stats?.cancelledOrders || 0} color={theme.colors.error} /></FadeSlideIn>
           </View>

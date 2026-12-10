@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, TouchableOpacity, Alert, StyleSheet } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, Alert, StyleSheet, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import ScreenWrapper from '../../components/ui/ScreenWrapper';
 import Header from '../../components/ui/Header';
@@ -52,8 +52,19 @@ export default function ServiceManagementScreen({ navigation }: Props) {
   const type = (tab === 'Services' ? 'service' : 'item') as 'service' | 'item';
 
   const renderItem = ({ item }: { item: any }) => (
-    <Card style={{ marginBottom: 10 }} padding="medium">
+    <Card
+      style={{ marginBottom: 10 }}
+      padding="medium"
+      onPress={() => navigation.navigate('AddServiceElement', { type, editItem: item })}
+    >
       <View style={styles.row}>
+        {tab === 'Services' && (item.imageUrl || item.image) ? (
+          <Image
+            source={{ uri: item.imageUrl || item.image }}
+            style={{ width: 46, height: 46, borderRadius: 10, marginRight: 12 }}
+            resizeMode="cover"
+          />
+        ) : null}
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>{item.name || item.serviceName || item.itemName}</Text>
@@ -75,9 +86,6 @@ export default function ServiceManagementScreen({ navigation }: Props) {
             </Text>
           )}
         </View>
-        <TouchableOpacity onPress={() => navigation.navigate('AddServiceElement', { type, editItem: item })} style={{ padding: 8 }}>
-          <Ionicons name="create-outline" size={20} color={theme.colors.primary} />
-        </TouchableOpacity>
         <TouchableOpacity onPress={() => handleDelete(item._id, type)} style={{ padding: 8 }}>
           <Ionicons name="trash-outline" size={20} color={theme.colors.error} />
         </TouchableOpacity>
@@ -91,7 +99,10 @@ export default function ServiceManagementScreen({ navigation }: Props) {
       <View style={styles.tabRow}>
         {TABS.map((t) => <Chip key={t} label={t} selected={tab === t} onPress={() => setTab(t)} style={{ marginRight: 8 }} />)}
       </View>
-      <FlatList data={currentData || []} renderItem={renderItem} keyExtractor={(i) => i._id || Math.random().toString()}
+      <FlatList
+        data={currentData || []}
+        renderItem={renderItem}
+        keyExtractor={(i, index) => i._id || `srv-mgmt-${tab}-${index}`}
         style={{ flex: 1 }}
         contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         ListEmptyComponent={<EmptyState icon="layers-outline" title={`No ${tab.toLowerCase()}`} />}

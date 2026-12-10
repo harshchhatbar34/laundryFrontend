@@ -71,9 +71,19 @@ export const USER_PROFILE = '/api/users/profile';
 export const USER_ADDRESSES = '/api/users/addresses';
 export const USER_ADDRESS = (id: string) => `/api/users/addresses/${id}`;
 export const USER_PUSH_TOKEN = '/api/users/push-token';
+export const CUSTOMER_WALLET = '/api/customer/wallet';
 
 // ── Customer Lists ───────────────────────────────────────────────────
 export const OWNER_CUSTOMERS = '/api/owner/customers';
 export const ADMIN_CUSTOMERS = '/api/superadmin/customers';
 export const ADMIN_CUSTOMER_DETAIL = (id: string) => `/api/superadmin/customers/${id}`;
+
+// ── Closing Notice ───────────────────────────────────────────────────
+export const OWNER_CLOSING_NOTICE = '/api/owner/closing-notice';
+export const CLOSING_NOTICE = '/api/closing-notice';
+
+// ── Offers & Discounts (The 3-Way Offer Engine) ──────────────────────
+export const OWNER_OFFERS = '/api/owner/offers';
+export const CUSTOMER_OFFERS = '/api/customer/offers';
+export const VALIDATE_OFFER = '/api/customer/offers/validate';
 

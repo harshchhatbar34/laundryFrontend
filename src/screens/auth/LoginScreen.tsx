@@ -76,6 +76,8 @@ export default function LoginScreen({ navigation }: Props) {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
+          bounces={false}
+          showsVerticalScrollIndicator={false}
         >
           <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
             <View style={{ flex: 1 }}>
@@ -113,8 +115,8 @@ export default function LoginScreen({ navigation }: Props) {
               keyboardType="email-address"
               autoCapitalize="none"
               error={errors.email}
-              textContentType="emailAddress"
-              autoComplete="email"
+              textContentType="username"
+              autoComplete="username"
               surfaceColor={theme.colors.surface}
             />
             <Input
@@ -125,7 +127,7 @@ export default function LoginScreen({ navigation }: Props) {
               secureTextEntry
               error={errors.password}
               textContentType="password"
-              autoComplete="password"
+              autoComplete="current-password"
               surfaceColor={theme.colors.surface}
             />
 

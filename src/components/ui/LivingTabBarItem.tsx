@@ -17,6 +17,7 @@ import {
   ServicesLivingIcon,
   OrdersLivingIcon,
   CartLivingIcon,
+  PricingLivingIcon,
   ReportsLivingIcon,
   SettingsLivingIcon,
 } from './living-icons';
@@ -29,6 +30,7 @@ export type LivingIconType =
   | 'services'
   | 'orders'
   | 'cart'
+  | 'pricing'
   | 'reports'
   | 'settings';
 
@@ -109,6 +111,8 @@ export const LivingTabBarItem: React.FC<LivingTabBarItemProps> = ({
         return <OrdersLivingIcon key={iconKey} focused={focused} color={iconColor} size={21} />;
       case 'cart':
         return <CartLivingIcon key={iconKey} focused={focused} color={iconColor} size={21} />;
+      case 'pricing':
+        return <PricingLivingIcon key={iconKey} focused={focused} color={iconColor} size={21} />;
       case 'reports':
         return <ReportsLivingIcon key={iconKey} focused={focused} color={iconColor} size={21} />;
       case 'settings':

@@ -55,7 +55,7 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
         name: 'LaundroFlow',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#6366F1',
+        lightColor: '#06B5D4',
         sound: 'default',
         enableVibrate: true,
         showBadge: true,

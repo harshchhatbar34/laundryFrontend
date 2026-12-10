@@ -133,7 +133,7 @@ export default function OwnerProfileScreen({ navigation }: Props) {
 
   const displayName = user?.name || 'Owner';
   const initials = getInitials(displayName);
-  const avatarColor = ['#6366F1', '#8B5CF6', '#EC4899', '#10B981', '#F59E0B'][
+  const avatarColor = ['#06B5D4', '#38BDF8', '#A7F3D0', '#22C55E', '#0891B2'][
     (initials.charCodeAt(0) || 0) % 5
   ];
 
@@ -259,7 +259,7 @@ export default function OwnerProfileScreen({ navigation }: Props) {
             <Card padding="medium" style={{ marginBottom: 16 }}>
               <SectionHeader
                 icon="storefront-outline"
-                iconColor="#10B981"
+                iconColor="#06B5D4"
                 title="Business Information"
                 subtitle="Your laundry business details"
                 editing={editingBusiness}
@@ -309,7 +309,7 @@ export default function OwnerProfileScreen({ navigation }: Props) {
                     icon="qr-code-outline"
                     label="UPI ID"
                     value={upiId || 'Not set'}
-                    valueColor={upiId ? '#10B981' : theme.colors.textMuted}
+                    valueColor={upiId ? '#22C55E' : theme.colors.textMuted}
                     theme={theme}
                   />
                 </View>
@@ -322,7 +322,7 @@ export default function OwnerProfileScreen({ navigation }: Props) {
             <Card padding="medium" style={{ marginBottom: 16 }}>
               <SectionHeader
                 icon="lock-closed-outline"
-                iconColor="#F59E0B"
+                iconColor="#38BDF8"
                 title="Account"
                 subtitle="Account ID and status"
                 editing={false}
@@ -334,7 +334,7 @@ export default function OwnerProfileScreen({ navigation }: Props) {
                   icon="checkmark-circle-outline"
                   label="Status"
                   value={user?.isActive !== false ? 'Active' : 'Inactive'}
-                  valueColor={user?.isActive !== false ? '#10B981' : theme.colors.error}
+                  valueColor={user?.isActive !== false ? '#22C55E' : theme.colors.error}
                   theme={theme}
                 />
                 <InfoRow icon="server-outline" label="Tenant" value={user?.tenantId ? `…${user.tenantId.slice(-8)}` : '—'} theme={theme} />
@@ -352,7 +352,7 @@ export default function OwnerProfileScreen({ navigation }: Props) {
               icon="qr-code-outline"
               label="Manage UPI Payment"
               subtitle="Add or edit your UPI ID"
-              color="#10B981"
+              color="#22C55E"
               theme={theme}
               onPress={() => navigation.navigate('Settings', { screen: 'OwnerSettingsMain' })}
             />
@@ -360,7 +360,7 @@ export default function OwnerProfileScreen({ navigation }: Props) {
               icon="people-outline"
               label="Manage Helpers"
               subtitle="Add or remove delivery helpers"
-              color="#F59E0B"
+              color="#38BDF8"
               theme={theme}
               onPress={() => navigation.navigate('Settings', { screen: 'HelperManagement' })}
             />
@@ -368,9 +368,9 @@ export default function OwnerProfileScreen({ navigation }: Props) {
               icon="storefront-outline"
               label="Manage Branches"
               subtitle="View and configure branches"
-              color="#6366F1"
+              color="#06B5D4"
               theme={theme}
-              onPress={() => navigation.navigate('Branches', { screen: 'BranchList' })}
+              onPress={() => navigation.navigate('Settings', { screen: 'BranchList' })}
             />
           </FadeSlideIn>
 

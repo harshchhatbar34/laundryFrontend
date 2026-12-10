@@ -10,6 +10,8 @@ import {
   OWNER_SERVICES,
   OWNER_STATS,
   OWNER_CUSTOMERS,
+  OWNER_CLOSING_NOTICE,
+  CLOSING_NOTICE,
 } from './endpoints';
 
 // ── Branches ─────────────────────────────────────────────────────────
@@ -72,7 +74,8 @@ export const createHelper = async (data: any): Promise<any> => {
 
 export const toggleHelper = async (helperId: string, isActive: boolean): Promise<any> => {
   try {
-    const response = await api.patch(`${OWNER_HELPERS}/${helperId}`, {
+    const response = await api.patch(OWNER_HELPERS, {
+      helperId,
       isActive,
     });
     return response.data;
@@ -153,6 +156,13 @@ export const getStats = async (branchId?: string, config?: any): Promise<any> =>
 
 // ── Owner Profile (Laundry Info + UPI ID) ────────────────────────────
 
+export interface DeliveryRange {
+  fromKm: number;
+  toKm: number;
+  price: number;
+  minOrderAmount: number;
+}
+
 export const getOwnerProfile = async (config?: AxiosRequestConfig): Promise<any> => {
   try {
     const response = await api.get(OWNER_PROFILE, config);
@@ -162,7 +172,16 @@ export const getOwnerProfile = async (config?: AxiosRequestConfig): Promise<any>
   }
 };
 
-export const updateOwnerProfile = async (data: { laundryName?: string; upiId?: string; city?: string; state?: string }): Promise<any> => {
+export const updateOwnerProfile = async (data: {
+  laundryName?: string;
+  upiId?: string;
+  city?: string;
+  state?: string;
+  referralRewardAmount?: number;
+  referralOrderCommissionPercent?: number;
+  deliveryEnabled?: boolean;
+  deliveryRanges?: DeliveryRange[];
+}): Promise<any> => {
   try {
     const response = await api.patch(OWNER_PROFILE, data);
     return response.data;
@@ -185,3 +204,32 @@ export const getOwnerReviews = async (params?: { branchId?: string; page?: numbe
   const response = await api.get('/api/owner/ratings', { params });
   return response.data;
 };
+
+// ── Closing Notice ───────────────────────────────────────────────────
+
+export const getClosingNotice = async (config?: any): Promise<any> => {
+  const response = await api.get(OWNER_CLOSING_NOTICE, config);
+  return response.data;
+};
+
+export const saveClosingNotice = async (data: {
+  title?: string;
+  description?: string;
+  fromDate?: string;
+  toDate?: string;
+  branchId?: string;
+  branchName?: string;
+  imageUrl?: string;
+  isActive?: boolean;
+}): Promise<any> => {
+  const response = await api.put(OWNER_CLOSING_NOTICE, data);
+  return response.data;
+};
+
+export const getActiveClosingNotice = async (tenantCode?: string): Promise<any> => {
+  const response = await api.get(CLOSING_NOTICE, {
+    params: tenantCode ? { tenantCode } : undefined,
+  });
+  return response.data;
+};
+

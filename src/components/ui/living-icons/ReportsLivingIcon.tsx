@@ -92,8 +92,8 @@ export const ReportsLivingIcon: React.FC<LivingIconProps> = ({ focused, color, s
 
         {/* Trend Arrow */}
         <AnimatedG style={{ opacity: trendOpacity }}>
-          <Path d="M4 11L10 6L16 9L21 3" stroke="#10B981" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
-          <Path d="M17.5 3H21V6.5" stroke="#10B981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M4 11L10 6L16 9L21 3" stroke="#22C55E" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M17.5 3H21V6.5" stroke="#22C55E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </AnimatedG>
       </Svg>
     </View>

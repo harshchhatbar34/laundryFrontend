@@ -44,78 +44,51 @@ export async function getRoute(origin: Coords, destination: Coords): Promise<Rou
   }
 }
 
+import * as Location from 'expo-location';
+
 export async function geocodeAddress(address: string): Promise<Coords | null> {
   try {
-    let lat: number | null = null;
-    let lng: number | null = null;
+    // 1. Native device geocoder (Google Play Services on Android, Apple Geocoder on iOS)
+    try {
+      const nativePromise = Location.geocodeAsync(address);
+      const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500));
+      const res: any = await Promise.race([nativePromise, timeoutPromise]);
+      if (Array.isArray(res) && res.length > 0 && res[0].latitude && res[0].longitude) {
+        return { latitude: res[0].latitude, longitude: res[0].longitude };
+      }
+    } catch (nativeErr) {
+      if (__DEV__) console.log('[Geocoding] Native geocode failed, trying fallbacks:', nativeErr);
+    }
 
-    // 1. Try Google Geocoding API if key is available
+    // 2. Google Geocoding API if key is available
     const googleKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY;
     if (googleKey) {
       try {
-        if (__DEV__) console.log('[Geocoding Routing] Trying Google Geocoding...');
         const googleUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${googleKey}`;
-        const res = await axios.get(googleUrl, { timeout: 8000 });
-        const resData = res.data;
-        if (resData && resData.status === 'OK' && resData.results && resData.results.length > 0) {
-          const loc = resData.results[0].geometry.location;
-          lat = loc.lat;
-          lng = loc.lng;
-          if (__DEV__) console.log(`[Geocoding Routing SUCCESS] Google matched: ${lat}, ${lng}`);
+        const res = await axios.get(googleUrl, { timeout: 3500 });
+        const loc = res.data?.results?.[0]?.geometry?.location;
+        if (loc?.lat && loc?.lng) {
+          return { latitude: loc.lat, longitude: loc.lng };
         }
-      } catch (err) {
-        if (__DEV__) console.log('[Geocoding Routing] Google Geocoding failed, falling back to OSM:', err);
-      }
+      } catch (err) {}
     }
 
-    // 2. Fallback to OpenStreetMap Nominatim loop if Google failed/disabled
-    if (lat === null || lng === null) {
-      // Determine fallbacks
-      const queryOptions = [address];
-      
-      // Try to extract a 6-digit Indian pincode from the address string
-      const pinMatch = address.match(/\b\d{6}\b/);
-      if (pinMatch) {
-        queryOptions.push(`${pinMatch[0].trim()}, India`);
+    // 3. Fallback to single quick Nominatim query with 3.5s timeout
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(address)}&format=json&limit=1&countrycodes=in`;
+      const res = await axios.get(url, {
+        headers: { 'User-Agent': 'LaundroFlow-App/1.0' },
+        timeout: 3500,
+      });
+      const result = res.data?.[0];
+      if (result?.lat && result?.lon) {
+        return { latitude: parseFloat(result.lat), longitude: parseFloat(result.lon) };
       }
+    } catch (err) {}
 
-      // Try to get city, state (usually the parts before 'India' / the postcode)
-      const parts = address.split(',').map(p => p.trim()).filter(Boolean);
-      if (parts.length > 2) {
-        const cityIndex = parts.length - 4; // index of City if parts is [line1, line2, city, state, pin, India]
-        if (cityIndex >= 0) {
-          const fallbackRegion = [parts[cityIndex], parts[cityIndex + 1], 'India'].join(', ');
-          queryOptions.push(fallbackRegion);
-        }
-      }
-
-      for (const q of queryOptions) {
-        try {
-          if (__DEV__) console.log(`[Geocoding Routing] Querying Nominatim: ${q}`);
-          const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1&countrycodes=in`;
-          const res = await axios.get(url, {
-            headers: { 'User-Agent': 'LaundroFlow-App/1.0' },
-            timeout: 10000,
-          });
-          const result = res.data?.[0];
-          if (result) {
-            lat = parseFloat(result.lat);
-            lng = parseFloat(result.lon);
-            if (__DEV__) console.log(`[Geocoding Routing SUCCESS] Nominatim matched: ${lat}, ${lng}`);
-            break;
-          }
-        } catch (err) {
-          if (__DEV__) console.log(`[Geocoding Routing] Nominatim query failed for '${q}':`, err);
-        }
-      }
-    }
-
-    if (lat !== null && lng !== null) {
-      return { latitude: lat, longitude: lng };
-    }
     return null;
   } catch (e) {
-    if (__DEV__) console.warn('[Routing] Nominatim geocoding failed:', e);
+    if (__DEV__) console.warn('[Routing] Geocoding failed:', e);
     return null;
   }
 }

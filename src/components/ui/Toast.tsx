@@ -38,12 +38,12 @@ const CONFIG = {
   },
   info: {
     icon: 'information-circle' as const,
-    lightBg: '#DBEAFE',        // blue-100
-    lightBorder: '#1D4ED8',    // blue-700
-    lightIcon: '#1D4ED8',
-    darkBg: '#1E3A5F',         // ocean
-    darkBorder: '#60A5FA',     // blue-400
-    darkIcon: '#60A5FA',
+    lightBg: '#E0F2FE',        // sky-100
+    lightBorder: '#06B5D4',    // ocean
+    lightIcon: '#06B5D4',
+    darkBg: '#0E2C3B',         // surface dark
+    darkBorder: '#38BDF8',     // oceanLight
+    darkIcon: '#38BDF8',
   },
 };
 

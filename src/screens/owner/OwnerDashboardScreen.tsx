@@ -87,7 +87,7 @@ export default function OwnerDashboardScreen({ navigation }: Props) {
 
         <Text style={[theme.typography.h3, { color: theme.colors.textPrimary, marginTop: 28, marginBottom: 12 }]}>Quick Actions</Text>
         {([
-          { icon: 'storefront-outline' as const, label: 'Manage Branches', tab: 'Branches', screen: 'BranchList', color: theme.colors.primary },
+          { icon: 'storefront-outline' as const, label: 'Manage Branches', tab: 'Settings', screen: 'BranchList', color: theme.colors.primary },
           { icon: 'people-outline' as const, label: 'Manage Helpers', tab: 'Settings', screen: 'HelperManagement', color: '#10B981' },
           { icon: 'people-circle-outline' as const, label: 'Manage Customers', tab: 'Settings', screen: 'CustomerManagement', color: '#E11D48' },
           { icon: 'star-outline' as const, label: 'Ratings & Reviews', tab: 'Settings', screen: 'OwnerStats', params: { activeTab: 'reviews' }, color: '#F59E0B' },
