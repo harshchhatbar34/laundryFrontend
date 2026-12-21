@@ -73,7 +73,7 @@ export default function SetPasswordScreen({ navigation, route }: Props) {
   return (
     <ScreenWrapper edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           <LinearGradient colors={theme.gradients.ocean as any} style={styles.header}>
             <View style={styles.iconCircle}>
               <Ionicons name="key-outline" size={34} color="#FFF" />

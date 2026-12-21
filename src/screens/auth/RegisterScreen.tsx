@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity,
+  View, Text, Image, ScrollView, TouchableOpacity,
   KeyboardAvoidingView, Platform, StyleSheet,
   TouchableWithoutFeedback, Keyboard,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useDispatch } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
 import ScreenWrapper from '../../components/ui/ScreenWrapper';
@@ -114,15 +113,22 @@ export default function RegisterScreen({ navigation, route }: Props) {
           <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
             <View style={{ flex: 1 }}>
               {/* Header */}
-              <LinearGradient colors={theme.gradients.ocean as any} style={styles.header}>
-                <Text style={styles.emoji}>🧺</Text>
-                <Text style={[theme.typography.displayMedium, { color: '#FFF' }]}>Create Account</Text>
-                <Text style={[theme.typography.bodySmall, { color: 'rgba(255,255,255,0.7)', marginTop: 4 }]}>
-                  Join {APP_NAME} today
+              <View style={styles.header}>
+                <Image
+                  source={require('../../../assets/washking-logo.png')}
+                  style={styles.logoImg}
+                  resizeMode="contain"
+                />
+                <Text style={[styles.appTitle, { color: theme.colors.textPrimary }]}>
+                  WASH<Text style={{ color: theme.colors.primary }}>KING</Text>
                 </Text>
-              </LinearGradient>
+                <View style={[styles.titleAccent, { backgroundColor: theme.colors.primary }]} />
+                <Text style={[styles.tagline, { color: theme.colors.textSecondary }]}>
+                  Create your {APP_NAME} account
+                </Text>
+              </View>
 
-              <View style={[styles.form, { backgroundColor: theme.colors.background }]}>
+              <View style={[styles.form, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
 
                 {/* General error */}
                 {errors.general && (
@@ -136,28 +142,28 @@ export default function RegisterScreen({ navigation, route }: Props) {
 
                 {/* Personal Info */}
                 <Input label="Full Name" value={name} onChangeText={setName} icon="person-outline"
-                  error={errors.name} textContentType="name" autoComplete="name" />
+                  error={errors.name} textContentType="name" autoComplete="name" surfaceColor={theme.colors.surface} />
                 <Input label="Email" value={email} onChangeText={setEmail} icon="mail-outline"
                   keyboardType="email-address" autoCapitalize="none" error={errors.email}
-                  textContentType="emailAddress" autoComplete="email" />
+                  textContentType="emailAddress" autoComplete="email" surfaceColor={theme.colors.surface} />
                 <Input label="Mobile Number" value={mobileNumber} onChangeText={setMobileNumber}
                   icon="call-outline" keyboardType="phone-pad" error={errors.mobileNumber}
-                  textContentType="telephoneNumber" autoComplete="tel" />
+                  textContentType="telephoneNumber" autoComplete="tel" surfaceColor={theme.colors.surface} />
                 <Input label="Password" value={password} onChangeText={setPassword}
                   icon="lock-closed-outline" secureTextEntry error={errors.password}
-                  textContentType="newPassword" autoComplete="password-new" />
+                  textContentType="newPassword" autoComplete="password-new" surfaceColor={theme.colors.surface} />
                 <Input label="Confirm Password" value={confirmPassword} onChangeText={setConfirmPassword}
                   icon="lock-closed-outline" secureTextEntry error={errors.confirmPassword}
-                  textContentType="newPassword" autoComplete="password-new" />
+                  textContentType="newPassword" autoComplete="password-new" surfaceColor={theme.colors.surface} />
                 <Input label="Referral Code (Optional)" value={referralCode} onChangeText={setReferralCode}
-                  icon="gift-outline" autoCapitalize="characters" placeholder="e.g. AB12CD" />
+                  icon="gift-outline" autoCapitalize="characters" placeholder="e.g. AB12CD" surfaceColor={theme.colors.surface} />
 
                 <Button title="Create Account" onPress={handleRegister} loading={loading} style={{ marginTop: 16 }} />
 
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.link}>
                   <Text style={[theme.typography.body, { color: theme.colors.textSecondary }]}>
                     Already have an account?{' '}
-                    <Text style={{ color: theme.colors.primary, fontWeight: '600' }}>Login</Text>
+                    <Text style={{ color: theme.colors.primary, fontWeight: '700' }}>Login</Text>
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -172,15 +178,42 @@ export default function RegisterScreen({ navigation, route }: Props) {
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
   header: {
-    paddingTop: 60, paddingBottom: 50,
+    paddingTop: 22,
+    paddingBottom: 18,
+    paddingHorizontal: 24,
     alignItems: 'center',
-    borderBottomLeftRadius: 32, borderBottomRightRadius: 32,
   },
-  emoji: { fontSize: 56, marginBottom: 8 },
+  logoImg: {
+    width: 122,
+    height: 138,
+  },
+  appTitle: {
+    fontFamily: 'Outfit_700Bold',
+    fontSize: 26,
+    letterSpacing: 3.5,
+    marginTop: 6,
+  },
+  titleAccent: {
+    width: 32,
+    height: 3,
+    borderRadius: 2,
+    marginTop: 5,
+    marginBottom: 3,
+  },
+  tagline: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 4,
+    letterSpacing: 0.3,
+  },
   form: {
-    flex: 1, paddingHorizontal: 24, paddingTop: 32,
-    marginTop: -20, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-    paddingBottom: 32,
+    marginHorizontal: 16,
+    marginBottom: 24,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 24,
+    borderRadius: 24,
+    borderWidth: 1,
   },
   errorBanner: {
     flexDirection: 'row', alignItems: 'center',

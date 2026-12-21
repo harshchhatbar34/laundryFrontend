@@ -10,6 +10,7 @@ import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Divider from '../../components/ui/Divider';
 import UpiQrCode from '../../components/ui/UpiQrCode';
+import PickupProofCard from '../../components/order/PickupProofCard';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { getOrderDetail } from '../../api/orders';
@@ -32,6 +33,8 @@ export default function OwnerOrderDetailScreen({ route, navigation }: Props) {
   const [order, setOrder] = useState<any>(null);
   const [verifiedItems, setVerifiedItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [pickupRemark, setPickupRemark] = useState('');
+  const [pickupImages, setPickupImages] = useState<string[]>([]);
 
   // Payment modal state
   const [paymentModalVisible, setPaymentModalVisible] = useState(false);
@@ -272,7 +275,7 @@ export default function OwnerOrderDetailScreen({ route, navigation }: Props) {
           await acceptOrder(orderId);
           break;
         case 'picked_up':
-          await updateOrderStatus(orderId, 'picked_up');
+          await updateOrderStatus(orderId, 'picked_up', undefined, { pickupRemark, pickupImages });
           break;
         case 'processing':
           await updateOrderStatus(orderId, 'processing');
@@ -336,7 +339,7 @@ export default function OwnerOrderDetailScreen({ route, navigation }: Props) {
     );
   };
 
-  if (!order) return <ScreenWrapper><Header title="Order" showBack onBack={() => navigation.goBack()} /></ScreenWrapper>;
+  if (!order) return <ScreenWrapper edges={[]}><Header title="Order" showBack onBack={() => navigation.goBack()} /></ScreenWrapper>;
   const isFailedDelivery = order.status === 'failed_delivery';
   // For failed_delivery, show timeline up to out_for_delivery as the last completed step
   const effectiveStatus = isFailedDelivery ? 'out_for_delivery' : order.status;
@@ -401,7 +404,7 @@ export default function OwnerOrderDetailScreen({ route, navigation }: Props) {
   return (
     <ScreenWrapper edges={[]}>
       <Header title={order.orderNumber || 'Order'} showBack onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 100 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 100 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <Badge status={order.status} size="medium" style={{ marginBottom: 16 }} />
         
         {/* Customer Details */}
@@ -707,6 +710,14 @@ export default function OwnerOrderDetailScreen({ route, navigation }: Props) {
           </View>
         )}
 
+        <PickupProofCard
+          editable={order.status === 'accepted'}
+          remark={order.status === 'accepted' ? pickupRemark : (order.pickupRemark || '')}
+          images={order.status === 'accepted' ? pickupImages : (order.pickupImages || [])}
+          onChangeRemark={setPickupRemark}
+          onChangeImages={setPickupImages}
+        />
+
         {order.status !== 'pending' && order.status !== 'rejected' && order.status !== 'cancelled' && !isFailedDelivery && (
           <View style={{ marginTop: 8, gap: 12 }}>
             {order.status === 'accepted' && (!order.helper || (typeof order.helper === 'object' ? order.helper._id : order.helper) !== user?._id) && (
@@ -754,7 +765,7 @@ export default function OwnerOrderDetailScreen({ route, navigation }: Props) {
                 <Ionicons name="close" size={24} color={theme.colors.textPrimary} />
               </TouchableOpacity>
             </View>
-            <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+            <ScrollView contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
               {pickerOptions.map((opt) => (
                 <TouchableOpacity
                   key={opt._id}

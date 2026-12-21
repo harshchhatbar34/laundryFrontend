@@ -15,6 +15,7 @@ import CityDropdown from '../../components/ui/CityDropdown';
 import PincodeDropdown from '../../components/ui/PincodeDropdown';
 import Avatar from '../../components/ui/Avatar';
 import { Ionicons } from '@expo/vector-icons';
+import { isValidEmail, isStrongPassword } from '../../utils/helpers';
 
 interface CreateOwnerScreenProps {
   navigation: any;
@@ -89,6 +90,15 @@ export default function CreateOwnerScreen({ navigation }: CreateOwnerScreenProps
       return;
     }
 
+    if (!isValidEmail(form.email.trim())) {
+      dispatch(showToast({ type: 'warning', message: 'Please enter a valid email address' }));
+      return;
+    }
+    if (!isStrongPassword(form.password)) {
+      dispatch(showToast({ type: 'warning', message: 'Password must be 8+ chars with upper, lower, digit, and special character' }));
+      return;
+    }
+
     const amount = Number(form.paymentAmount.trim());
     if (isNaN(amount) || amount <= 0) {
       dispatch(showToast({ type: 'warning', message: 'Payment amount must be a valid positive number' }));
@@ -122,7 +132,7 @@ export default function CreateOwnerScreen({ navigation }: CreateOwnerScreenProps
     <ScreenWrapper edges={[]}>
       <Header title="Create Owner" showBack onBack={() => navigation.goBack()} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           
           {/* Photo Section */}
           <View style={styles.photoContainer}>

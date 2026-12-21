@@ -117,6 +117,8 @@ export default function TenantCodeScreen({ navigation }: TenantCodeScreenProps) 
         data={filteredTenants}
         renderItem={renderItem}
         keyExtractor={(i) => i._id}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         refreshControl={<RefreshControl refreshing={loading} onRefresh={fetchTenants} colors={[theme.colors.primary]} />}
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         ListEmptyComponent={

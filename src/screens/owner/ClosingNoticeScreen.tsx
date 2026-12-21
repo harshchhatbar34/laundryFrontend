@@ -186,7 +186,7 @@ export default function ClosingNoticeScreen({ navigation }: Props) {
 
   if (loading) {
     return (
-      <ScreenWrapper edges={['top']}>
+      <ScreenWrapper edges={[]}>
         <Header title="Closing Notice" showBack onBack={() => navigation.goBack()} />
         <View style={styles.center}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
@@ -199,10 +199,10 @@ export default function ClosingNoticeScreen({ navigation }: Props) {
   }
 
   return (
-    <ScreenWrapper edges={['top']}>
+    <ScreenWrapper edges={[]}>
       <Header title="Prior Closing Notice" showBack onBack={() => navigation.goBack()} />
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {/* Status Card */}
         <FadeSlideIn delay={0}>
           <Card padding="medium" style={{ marginBottom: 16 }}>
@@ -605,7 +605,7 @@ export default function ClosingNoticeScreen({ navigation }: Props) {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
               {/* Option 1: ALL BRANCHES */}
               <TouchableOpacity
                 activeOpacity={0.7}

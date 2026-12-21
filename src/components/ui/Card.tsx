@@ -8,7 +8,7 @@ import { useTheme } from '../../theme/ThemeContext';
 export interface CardProps {
   children?: React.ReactNode;
   onPress?: () => void;
-  variant?: 'elevated' | 'outlined' | 'flat' | 'gold';
+  variant?: 'elevated' | 'outlined' | 'flat' | 'gold' | 'glass';
   style?: StyleProp<ViewStyle>;
   padding?: 'none' | 'small' | 'medium' | 'large';
   disabled?: boolean;
@@ -22,7 +22,7 @@ const Card: React.FC<CardProps> = ({
   padding = 'medium',
   disabled = false,
 }) => {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
 
   const paddingMap = {
     none: 0,
@@ -38,7 +38,7 @@ const Card: React.FC<CardProps> = ({
           backgroundColor: theme.colors.card,
           ...theme.shadows.md,
           borderWidth: 1,
-          borderColor: theme.colors.borderLight,
+          borderColor: isDark ? theme.colors.border : theme.colors.borderLight,
         };
       case 'outlined':
         return {
@@ -52,6 +52,13 @@ const Card: React.FC<CardProps> = ({
           borderWidth: 1.5,
           borderColor: theme.colors.borderGold,
           ...theme.shadows.gold,
+        };
+      case 'glass':
+        return {
+          backgroundColor: isDark ? 'rgba(32, 36, 40, 0.92)' : 'rgba(255, 255, 255, 0.86)',
+          borderWidth: 1,
+          borderColor: isDark ? '#343A40' : '#E5EEF5',
+          ...theme.shadows.md,
         };
       case 'flat':
         return {

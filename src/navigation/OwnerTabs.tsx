@@ -7,6 +7,7 @@ import { getOwnerOrders } from '../api/owner';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getTabScreenOptions } from './navigationRef';
 import { LivingTabBarItem } from '../components/ui/LivingTabBarItem';
+import FloatingPillTabBar from '../components/ui/FloatingPillTabBar';
 
 import OwnerDashboardScreen from '../screens/owner/OwnerDashboardScreen';
 import BranchListScreen from '../screens/owner/BranchListScreen';
@@ -134,6 +135,7 @@ export default function OwnerTabs() {
     <Tab.Navigator
       id="OwnerTabs"
       backBehavior="history"
+      tabBar={(props) => <FloatingPillTabBar {...props} />}
       screenOptions={getTabScreenOptions(theme.colors.tabBar, theme.colors.border, insets.bottom, Platform.OS === 'ios' ? 58 : 64)}
     >
       <Tab.Screen

@@ -2,13 +2,13 @@
 
 export const palette = {
   // Brand Core - Ocean Breeze Theme
-  ocean: '#06B5D4',
+  ocean: '#06B6D4',
   oceanLight: '#38BDF8',
   oceanDark: '#0891B2',
-  azure: '#06B5D4',
+  azure: '#06B6D4',
   azureLight: '#38BDF8',
   azureDark: '#0891B2',
-  cyan: '#06B5D4',
+  cyan: '#06B6D4',
   cyanLight: '#38BDF8',
   cyanDark: '#0891B2',
   mint: '#22C55E',
@@ -63,10 +63,10 @@ export const lightColors = {
   surfaceVariant: '#F1F5F9',
 
   // Primary actions
-  primary: '#06B5D4',
+  primary: '#06B6D4',
   primaryLight: '#38BDF8',
   primaryDark: '#0891B2',
-  primaryBg: 'rgba(6, 181, 212, 0.08)',
+  primaryBg: 'rgba(6, 182, 212, 0.08)',
 
   // Secondary
   secondary: '#38BDF8',
@@ -82,15 +82,15 @@ export const lightColors = {
   textGold: '#0891B2',
 
   // Borders & Dividers
-  border: '#E2E8F0',
-  borderLight: '#F1F5F9',
+  border: '#E5EEF5',
+  borderLight: '#EEF4F9',
   borderGold: '#BAE6FD',
-  divider: '#F1F5F9',
+  divider: '#EEF4F9',
 
   // Input
   inputBg: '#F8FAFC',
-  inputBorder: '#E2E8F0',
-  inputFocus: '#06B5D4',
+  inputBorder: '#E5EEF5',
+  inputFocus: '#06B6D4',
   placeholder: '#94A3B8',
   disabled: '#94A3B8',
 
@@ -138,60 +138,60 @@ export type Colors = {
 };
 
 export const darkColors: Colors = {
-  // Backgrounds
-  background: '#071923',
-  surface: '#0E2C3B',
-  surfaceElevated: '#153E52',
-  surfaceVariant: '#1B3946',
+  // Backgrounds — Ocean Graphite (Neutral Graphite + Ocean Breeze Accents)
+  background: '#121416',
+  surface: '#202428',
+  surfaceElevated: '#30363D',
+  surfaceVariant: '#181B1E',
 
   // Primary actions
-  primary: '#06B5D4',
-  primaryLight: '#38BDF8',
+  primary: '#06B6D4',
+  primaryLight: '#22D3EE',
   primaryDark: '#0891B2',
-  primaryBg: 'rgba(6, 181, 212, 0.15)',
+  primaryBg: '#143D43',
 
   // Secondary
   secondary: '#38BDF8',
   secondaryLight: '#7DD3FC',
   accent: '#A7F3D0',
-  accentLight: 'rgba(167, 243, 208, 0.2)',
+  accentLight: '#254238',
 
   // Text
-  textPrimary: '#F1F5F9',
-  textSecondary: '#A8BBC7',
-  textMuted: '#78909C',
-  textInverse: '#0F172A',
-  textGold: '#38BDF8',
+  textPrimary: '#F5F7FA',
+  textSecondary: '#B8C0C8',
+  textMuted: '#A1AAB4',
+  textInverse: '#06232C',
+  textGold: '#22D3EE',
 
   // Borders & Dividers
-  border: '#244451',
-  borderLight: '#1B3946',
-  borderGold: '#244451',
-  divider: '#1B3946',
+  border: '#343A40',
+  borderLight: '#2B3035',
+  borderGold: '#343A40',
+  divider: '#2B3035',
 
   // Input
-  inputBg: '#0B2633',
-  inputBorder: '#244451',
-  inputFocus: '#06B5D4',
-  placeholder: '#78909C',
-  disabled: '#45606B',
+  inputBg: '#181B1E',
+  inputBorder: '#343A40',
+  inputFocus: '#06B6D4',
+  placeholder: '#A1AAB4',
+  disabled: '#68717A',
 
   // Status Colors
   success: '#22C55E',
-  successBg: 'rgba(34, 197, 94, 0.15)',
+  successBg: 'rgba(34, 197, 94, 0.16)',
   error: '#EF4444',
-  errorBg: 'rgba(239, 68, 68, 0.15)',
+  errorBg: 'rgba(239, 68, 68, 0.16)',
   warning: '#F59E0B',
-  warningBg: 'rgba(245, 158, 11, 0.15)',
-  info: '#06B5D4',
-  infoBg: 'rgba(6, 181, 212, 0.15)',
+  warningBg: 'rgba(245, 158, 11, 0.16)',
+  info: '#38BDF8',
+  infoBg: '#173B4D',
 
   // Order Status
   statusPending: '#F59E0B',
-  statusAccepted: '#06B5D4',
+  statusAccepted: '#22D3EE',
   statusPickedUp: '#38BDF8',
-  statusProcessing: '#06B5D4',
-  statusReady: '#22C55E',
+  statusProcessing: '#38BDF8',
+  statusReady: '#06B6D4',
   statusOutForDelivery: '#38BDF8',
   statusDelivered: '#22C55E',
   statusCompleted: '#22C55E',
@@ -199,26 +199,26 @@ export const darkColors: Colors = {
   statusFailed: '#DC2626',
 
   // Navigation
-  tabBar: '#0E2C3B',
-  tabBarActive: '#06B5D4',
-  tabBarInactive: '#78909C',
-  headerBg: '#0E2C3B',
-  headerText: '#F1F5F9',
+  tabBar: '#202428',
+  tabBarActive: '#22D3EE',
+  tabBarInactive: '#A1AAB4',
+  headerBg: '#121416',
+  headerText: '#F5F7FA',
 
   // Card
-  card: '#0E2C3B',
-  cardShadow: 'rgba(0, 0, 0, 0.4)',
-  cardShadowGold: 'rgba(0, 0, 0, 0.4)',
+  card: '#202428',
+  cardShadow: 'rgba(0, 0, 0, 0.28)',
+  cardShadowGold: 'rgba(0, 0, 0, 0.28)',
 
   // Overlay
-  overlay: 'rgba(7, 25, 35, 0.75)',
-  shimmer: ['#0E2C3B', '#153E52', '#0E2C3B'] as string[],
+  overlay: 'rgba(18, 20, 22, 0.78)',
+  shimmer: ['#202428', '#30363D', '#202428'] as string[],
 };
 
 export const gradients = {
-  primary: ['#06B5D4', '#38BDF8'] as string[],
-  primaryLight: ['#38BDF8', '#06B5D4'] as string[],
-  ocean: ['#06B5D4', '#38BDF8', '#A7F3D0'] as string[],
+  primary: ['#06B6D4', '#38BDF8'] as string[],
+  primaryLight: ['#38BDF8', '#06B6D4'] as string[],
+  ocean: ['#06B6D4', '#38BDF8', '#A7F3D0'] as string[],
   mint: ['#A7F3D0', '#22C55E'] as string[],
   coral: ['#EF4444', '#DC2626'] as string[],
   amber: ['#F59E0B', '#D97706'] as string[],
@@ -227,7 +227,7 @@ export const gradients = {
   teal: ['#06B5D4', '#A7F3D0'] as string[],
   surface: {
     light: ['#FFFFFF', '#F8FAFC'] as string[],
-    dark: ['#0E2C3B', '#071923'] as string[],
+    dark: ['#202428', '#121416'] as string[],
   },
 } as const;
 

@@ -300,7 +300,7 @@ export default function AdminProfileScreen({ navigation }: Props) {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scroll}
-      >
+       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {/* ═══════════════════════════════════════════════════════════
             1. HERO BANNER
         ════════════════════════════════════════════════════════════ */}

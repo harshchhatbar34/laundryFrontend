@@ -135,35 +135,42 @@ export default function HelperDashboardScreen({ navigation }: Props) {
 
   return (
     <ScreenWrapper>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 }}>
-        <View>
-          <Text style={[theme.typography.bodySmall, { color: theme.colors.textSecondary }]}>{getGreeting()}</Text>
-          <Text style={[theme.typography.h2, { color: theme.colors.textPrimary }]}>{user?.name || 'Helper'} 🛵</Text>
-        </View>
-        <TouchableOpacity
-          onPress={() => navigation.navigate('Profile')}
-          style={{
-            width: 42,
-            height: 42,
-            borderRadius: 21,
-            backgroundColor: theme.colors.primary + '15',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderWidth: 1,
-            borderColor: theme.colors.primary + '30',
-          }}
-        >
-          <Ionicons name="person-outline" size={20} color={theme.colors.primary} />
-        </TouchableOpacity>
-      </View>
-      <View style={styles.filterRow}>
-        {FILTERS.map((f) => (
-          <Chip key={f.value} label={f.label} selected={filter === f.value}
-            onPress={() => setFilter(f.value)} style={{ marginRight: 8 }} />
-        ))}
-      </View>
-      <FlatList data={orders} renderItem={renderOrder} keyExtractor={(i) => i._id}
+      <FlatList
+        data={orders}
+        renderItem={renderOrder}
+        keyExtractor={(i) => i._id}
         contentContainerStyle={{ padding: 16, paddingBottom: 100 + insets.bottom }}
+        ListHeaderComponent={
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingTop: 4, paddingBottom: 12 }}>
+              <View>
+                <Text style={[theme.typography.bodySmall, { color: theme.colors.textSecondary }]}>{getGreeting()}</Text>
+                <Text style={[theme.typography.h2, { color: theme.colors.textPrimary }]}>{user?.name || 'Helper'} 🛵</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Profile')}
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 21,
+                  backgroundColor: theme.colors.primary + '15',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderWidth: 1,
+                  borderColor: theme.colors.primary + '30',
+                }}
+              >
+                <Ionicons name="person-outline" size={20} color={theme.colors.primary} />
+              </TouchableOpacity>
+            </View>
+            <View style={[styles.filterRow, { paddingHorizontal: 0 }]}>
+              {FILTERS.map((f) => (
+                <Chip key={f.value} label={f.label} selected={filter === f.value}
+                  onPress={() => setFilter(f.value)} style={{ marginRight: 8 }} />
+              ))}
+            </View>
+          </View>
+        }
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.colors.primary]} />}
         ListEmptyComponent={<EmptyState icon="bicycle-outline" title="No orders" description={`No ${filter} orders right now`} />}
       />

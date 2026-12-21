@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getToken, setToken, removeToken } from '../../utils/tokenStorage';
 
 export interface User {
   _id: string;
@@ -34,7 +35,7 @@ export const loadUser = createAsyncThunk<
 >('auth/loadUser', async (_, { rejectWithValue }) => {
   try {
     const [token, userJson, cartJson] = await Promise.all([
-      AsyncStorage.getItem('@token'),
+      getToken(),
       AsyncStorage.getItem('@user'),
       AsyncStorage.getItem('@cart'),
     ]);
@@ -75,7 +76,7 @@ export const login = createAsyncThunk<
 
     const { token, user } = data.data;
     await Promise.all([
-      AsyncStorage.setItem('@token', token),
+      setToken(token),
       AsyncStorage.setItem('@user', JSON.stringify(user)),
     ]);
     return { token, user };
@@ -117,7 +118,10 @@ export const logout = createAsyncThunk<void, void, { rejectValue: string }>(
   'auth/logout',
   async (_, { rejectWithValue }) => {
     try {
-      await AsyncStorage.multiRemove(['@token', '@user', '@cart']);
+      await Promise.all([
+        removeToken(),
+        AsyncStorage.multiRemove(['@user', '@cart']),
+      ]);
     } catch (error: any) {
       return rejectWithValue(error.message);
     }
@@ -146,7 +150,7 @@ const authSlice = createSlice({
       state.isLoggedIn = true;
       state.loading = false;
       state.error = null;
-      AsyncStorage.setItem('@token', action.payload.token).catch(() => {});
+      setToken(action.payload.token).catch(() => {});
       AsyncStorage.setItem('@user', JSON.stringify(action.payload.user)).catch(() => {});
     },
   },

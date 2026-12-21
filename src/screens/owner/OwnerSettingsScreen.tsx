@@ -12,7 +12,11 @@ import {
   Linking,
   Modal,
   Switch,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -36,6 +40,7 @@ interface Props {
 
 export default function OwnerSettingsScreen({ navigation }: Props) {
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
 
   // Display state
@@ -73,9 +78,29 @@ export default function OwnerSettingsScreen({ navigation }: Props) {
   const [draftLaundryName, setDraftLaundryName] = useState('');
   const [draftUpiId, setDraftUpiId] = useState('');
 
+  // Help & Support Settings
+  const [supportSettings, setSupportSettings] = useState({
+    phone: '',
+    whatsapp: '',
+    email: '',
+    faqs: '',
+    aboutUs: '',
+    termsAndConditions: '',
+    privacyPolicy: '',
+  });
+  const [supportModalVisible, setSupportModalVisible] = useState(false);
+  const [draftSupport, setDraftSupport] = useState({ phone: '', whatsapp: '', email: '' });
+  const [fullPageDoc, setFullPageDoc] = useState<{
+    key: 'privacyPolicy' | 'termsAndConditions' | 'aboutUs';
+    title: string;
+    placeholder: string;
+  } | null>(null);
+  const [draftDocText, setDraftDocText] = useState('');
+  const [savingSupport, setSavingSupport] = useState(false);
+
   const fetchProfile = useCallback(async (silent = false) => {
     try {
-      const res = await getOwnerProfile(silent ? { hideLoader: true } : undefined);
+      const res = await getOwnerProfile(silent ? { hideLoader: true } : { showLoader: true });
       const profile = res?.data;
       if (profile) {
         setLaundryName(profile.laundryName || '');
@@ -92,6 +117,17 @@ export default function OwnerSettingsScreen({ navigation }: Props) {
         }
         setDeliveryEnabled(Boolean(profile.deliveryEnabled));
         setDeliveryRanges(Array.isArray(profile.deliveryRanges) ? profile.deliveryRanges : []);
+        if (profile.supportSettings) {
+          setSupportSettings({
+            phone: profile.supportSettings.phone || '',
+            whatsapp: profile.supportSettings.whatsapp || '',
+            email: profile.supportSettings.email || '',
+            faqs: profile.supportSettings.faqs || '',
+            aboutUs: profile.supportSettings.aboutUs || '',
+            termsAndConditions: profile.supportSettings.termsAndConditions || '',
+            privacyPolicy: profile.supportSettings.privacyPolicy || '',
+          });
+        }
       }
     } catch (e) {
       console.log('fetchProfile error:', e);
@@ -324,15 +360,15 @@ export default function OwnerSettingsScreen({ navigation }: Props) {
   const canGoBack = navigation.canGoBack();
 
   return (
-    <ScreenWrapper edges={['top']} statusBarStyle="light-content">
-      <ScrollView contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
+    <ScreenWrapper edges={[]} statusBarStyle="light-content">
+      <ScrollView contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
 
         {/* ── Unified Hero (Merged Settings Header + Laundry Profile) ────────── */}
         <LinearGradient
           colors={theme.gradients.ocean as any}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.unifiedHero}
+          style={[styles.unifiedHero, { paddingTop: insets.top + 8 }]}
         >
           {/* Top Title Bar */}
           <View style={styles.topHeaderRow}>
@@ -740,6 +776,80 @@ export default function OwnerSettingsScreen({ navigation }: Props) {
                 </View>
               </Card>
             ))}
+
+            {[
+              {
+                key: 'helpSupport',
+                label: 'Help & Support',
+                icon: 'headset-outline' as const,
+                color: '#06B6D4',
+                onPress: () => {
+                  setDraftSupport({
+                    phone: supportSettings.phone,
+                    whatsapp: supportSettings.whatsapp,
+                    email: supportSettings.email,
+                  });
+                  setSupportModalVisible(true);
+                },
+              },
+              {
+                key: 'privacyPolicy',
+                label: 'Privacy Policy',
+                icon: 'shield-checkmark-outline' as const,
+                color: '#22C55E',
+                onPress: () => {
+                  setDraftDocText(supportSettings.privacyPolicy);
+                  setFullPageDoc({
+                    key: 'privacyPolicy',
+                    title: 'Privacy Policy',
+                    placeholder: 'Write your customer data & privacy policy here...',
+                  });
+                },
+              },
+              {
+                key: 'termsAndConditions',
+                label: 'Terms & Conditions',
+                icon: 'document-text-outline' as const,
+                color: '#38BDF8',
+                onPress: () => {
+                  setDraftDocText(supportSettings.termsAndConditions);
+                  setFullPageDoc({
+                    key: 'termsAndConditions',
+                    title: 'Terms & Conditions',
+                    placeholder: 'Write your ordering & service terms here...',
+                  });
+                },
+              },
+              {
+                key: 'aboutUs',
+                label: 'About Us',
+                icon: 'information-circle-outline' as const,
+                color: '#F59E0B',
+                onPress: () => {
+                  setDraftDocText(supportSettings.aboutUs);
+                  setFullPageDoc({
+                    key: 'aboutUs',
+                    title: 'About Us',
+                    placeholder: 'Write your laundry story & service standards here...',
+                  });
+                },
+              },
+            ].map((item) => (
+              <Card
+                key={item.key}
+                onPress={item.onPress}
+                style={{ marginBottom: 8 }}
+                padding="medium"
+              >
+                <View style={styles.linkRow}>
+                  <View style={[styles.linkIcon, { backgroundColor: item.color + '18' }]}>
+                    <Ionicons name={item.icon} size={20} color={item.color} />
+                  </View>
+                  <Text style={[theme.typography.body, { flex: 1, color: theme.colors.textPrimary, marginLeft: 14 }]}>{item.label}</Text>
+                  <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+                </View>
+              </Card>
+            ))}
           </FadeSlideIn>
 
           {/* ── Logout ───────────────────────────────────────────────── */}
@@ -800,6 +910,164 @@ export default function OwnerSettingsScreen({ navigation }: Props) {
         }}
         onCancel={() => setShowLogoutModal(false)}
       />
+
+      {/* ── Help & Support (3-field Modal) ──────────────────────────── */}
+      <Modal
+        visible={supportModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSupportModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={[styles.modalCard, { backgroundColor: theme.colors.surface, width: '100%', borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingBottom: 32 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+              <Text style={[theme.typography.h4, { color: theme.colors.textPrimary }]}>Help & Support</Text>
+              <TouchableOpacity onPress={() => setSupportModalVisible(false)}>
+                <Ionicons name="close" size={22} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <Input
+              label="Phone"
+              value={draftSupport.phone}
+              onChangeText={(v) => setDraftSupport((s) => ({ ...s, phone: v }))}
+              keyboardType="phone-pad"
+              icon="call-outline"
+              placeholder="+91 98765 43210"
+            />
+            <Input
+              label="WhatsApp"
+              value={draftSupport.whatsapp}
+              onChangeText={(v) => setDraftSupport((s) => ({ ...s, whatsapp: v }))}
+              keyboardType="phone-pad"
+              icon="logo-whatsapp"
+              placeholder="+919876543210"
+            />
+            <Input
+              label="Email"
+              value={draftSupport.email}
+              onChangeText={(v) => setDraftSupport((s) => ({ ...s, email: v }))}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              icon="mail-outline"
+              placeholder="support@washking.app"
+            />
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+              <Button
+                title="Cancel"
+                onPress={() => setSupportModalVisible(false)}
+                variant="outline"
+                style={{ flex: 1 }}
+              />
+              <Button
+                title="Save"
+                loading={savingSupport}
+                style={{ flex: 1 }}
+                onPress={async () => {
+                  const next = { ...supportSettings, ...draftSupport };
+                  setSavingSupport(true);
+                  try {
+                    await updateOwnerProfile({ supportSettings: next });
+                    setSupportSettings(next);
+                    setSupportModalVisible(false);
+                    dispatch(showToast({ type: 'success', message: 'Support contact details saved!' }));
+                  } catch {
+                    dispatch(showToast({ type: 'error', message: 'Failed to save support details' }));
+                  } finally {
+                    setSavingSupport(false);
+                  }
+                }}
+              />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ── Full-Page Editor (Privacy Policy / Terms / About Us) ─────── */}
+      <Modal
+        visible={Boolean(fullPageDoc)}
+        animationType="slide"
+        onRequestClose={() => setFullPageDoc(null)}
+      >
+        <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['top', 'bottom']}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.divider }}>
+              <TouchableOpacity
+                onPress={() => setFullPageDoc(null)}
+                style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: theme.colors.surfaceVariant, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Ionicons name="arrow-back" size={20} color={theme.colors.textPrimary} />
+              </TouchableOpacity>
+              <Text style={[theme.typography.h4, { color: theme.colors.textPrimary, flex: 1, marginLeft: 12 }]}>
+                {fullPageDoc?.title}
+              </Text>
+            </View>
+
+            <View
+              style={{
+                flex: 1,
+                margin: 16,
+                borderRadius: 18,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.surface,
+                overflow: 'hidden',
+              }}
+            >
+              <TextInput
+                style={{
+                  flex: 1,
+                  padding: 16,
+                  fontSize: 15,
+                  lineHeight: 22,
+                  color: theme.colors.textPrimary,
+                  textAlignVertical: 'top',
+                }}
+                multiline
+                placeholder={fullPageDoc?.placeholder}
+                placeholderTextColor={theme.colors.textMuted}
+                value={draftDocText}
+                onChangeText={setDraftDocText}
+              />
+              <View style={{ paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.divider }}>
+                <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
+                  {draftDocText.length} characters
+                </Text>
+              </View>
+            </View>
+
+            <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+              <Button
+                title={`Save ${fullPageDoc?.title || ''}`}
+                size="large"
+                fullWidth
+                icon="checkmark-circle-outline"
+                loading={savingSupport}
+                onPress={async () => {
+                  if (!fullPageDoc) return;
+                  const next = { ...supportSettings, [fullPageDoc.key]: draftDocText };
+                  setSavingSupport(true);
+                  try {
+                    await updateOwnerProfile({ supportSettings: next });
+                    setSupportSettings(next);
+                    setFullPageDoc(null);
+                    dispatch(showToast({ type: 'success', message: `${fullPageDoc.title} saved!` }));
+                  } catch {
+                    dispatch(showToast({ type: 'error', message: `Failed to save ${fullPageDoc.title}` }));
+                  } finally {
+                    setSavingSupport(false);
+                  }
+                }}
+              />
+            </View>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </Modal>
     </ScreenWrapper>
   );
 }

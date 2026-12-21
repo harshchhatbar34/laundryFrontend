@@ -7,7 +7,7 @@ import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
 import FadeSlideIn from '../../animations/FadeSlideIn';
 import { useTheme } from '../../theme/ThemeContext';
-import { getAddresses, deleteAddress } from '../../api/user';
+import { getAddresses, deleteAddress, updateAddress } from '../../api/user';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ProfileStackParamList } from '../../navigation/CustomerTabs';
 
@@ -38,11 +38,20 @@ export default function AddressListScreen({ route, navigation }: Props) {
     ]);
   };
 
+  const handleSetDefault = async (id: string) => {
+    try {
+      await updateAddress(id, { isDefault: true });
+      fetch();
+    } catch (e) {
+      console.log(e);
+    }
+  };
+
   const handleSelectAddress = (item: any) => {
     if (isSelecting) {
       (navigation as any).navigate('Home', {
         screen: 'Cart',
-        params: { selectedAddress: item }
+        params: { selectedAddress: item },
       });
     }
   };
@@ -64,8 +73,23 @@ export default function AddressListScreen({ route, navigation }: Props) {
             <View style={[styles.iconCircle, { backgroundColor: theme.colors.primaryBg }]}>
               <Ionicons name="location" size={20} color={theme.colors.primary} />
             </View>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>{item.label || 'Address'}</Text>
+            <View style={{ flex: 1, marginLeft: 12, marginRight: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>{item.label || 'Address'}</Text>
+                {item.isDefault ? (
+                  <View style={[styles.defaultBadge, { backgroundColor: theme.colors.primaryBg }]}>
+                    <Text style={[styles.defaultBadgeText, { color: theme.colors.primary }]}>Default</Text>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    onPress={() => handleSetDefault(item._id)}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    style={[styles.setDefaultBtn, { borderColor: theme.colors.border }]}
+                  >
+                    <Text style={[styles.setDefaultText, { color: theme.colors.textSecondary }]}>Set Default</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
               <Text style={[theme.typography.bodySmall, { color: theme.colors.textSecondary, marginTop: 2 }]}>
                 {item.addressLine1}{item.city ? `, ${item.city}` : ''}{item.pincode ? ` - ${item.pincode}` : ''}
               </Text>
@@ -96,7 +120,7 @@ export default function AddressListScreen({ route, navigation }: Props) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.colors.primary]} />}
         ListEmptyComponent={<EmptyState icon="location-outline" title="No addresses" description="Add your first delivery address" />}
       />
-      <View style={{ position: 'absolute', bottom: 24, right: 24 }}>
+      <View style={{ position: 'absolute', bottom: 96, right: 24 }}>
         <TouchableOpacity onPress={() => navigation.navigate('AddAddress')}
           style={[styles.fab, { backgroundColor: theme.colors.primary }, theme.shadows.primary as any]}>
           <Ionicons name="add" size={28} color="#FFF" />
@@ -109,5 +133,9 @@ export default function AddressListScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   iconCircle: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  defaultBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
+  defaultBadgeText: { fontSize: 10.5, fontWeight: '700' },
+  setDefaultBtn: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 1 },
+  setDefaultText: { fontSize: 10.5, fontWeight: '600' },
   fab: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
 });

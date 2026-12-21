@@ -35,7 +35,7 @@ const Header: React.FC<HeaderProps> = ({
   const insets = useSafeAreaInsets();
 
   const headerContent = (
-    <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
+    <View style={[styles.container, { paddingTop: insets.top + 2 }]}>
       <View style={styles.row}>
         {showBack ? (
           <TouchableOpacity
@@ -105,9 +105,15 @@ const Header: React.FC<HeaderProps> = ({
     </View>
   );
 
-  if (transparent) {
+  if (transparent || isDark) {
     return (
-      <View style={{ backgroundColor: theme.colors.background }}>
+      <View
+        style={{
+          backgroundColor: transparent ? theme.colors.background : theme.colors.headerBg,
+          borderBottomWidth: transparent ? 0 : StyleSheet.hairlineWidth,
+          borderBottomColor: theme.colors.divider,
+        }}
+      >
         {headerContent}
       </View>
     );
@@ -115,7 +121,7 @@ const Header: React.FC<HeaderProps> = ({
 
   return (
     <LinearGradient
-      colors={theme.gradients.ocean as any}
+      colors={theme.gradients.primary as any}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
     >
@@ -127,12 +133,12 @@ const Header: React.FC<HeaderProps> = ({
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 16,
-    paddingBottom: 16,
+    paddingBottom: 10,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 44,
+    minHeight: 38,
   },
   backButton: {
     width: 40,

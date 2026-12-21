@@ -25,6 +25,7 @@ import NotificationListScreen from '../screens/notifications/NotificationListScr
 import BranchNavigationScreen from '../screens/navigation/BranchNavigationScreen';
 import ClosingNoticeViewScreen from '../screens/home/ClosingNoticeViewScreen';
 import { LivingTabBarItem } from '../components/ui/LivingTabBarItem';
+import FloatingPillTabBar from '../components/ui/FloatingPillTabBar';
 import FloatingCartButton from '../components/ui/FloatingCartButton';
 
 export type HomeStackParamList = {
@@ -58,6 +59,7 @@ export type ProfileStackParamList = {
 
 export type CustomerTabParamList = {
   Home: undefined;
+  Cart: undefined;
   Orders: undefined;
   Pricing: undefined;
   Profile: undefined;
@@ -114,10 +116,10 @@ function ProfileStackScreen() {
   );
 }
 
-export default function CustomerTabs({ navigation }: any) {
+function CustomerTabShell({ navigation }: { navigation?: any }) {
   const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const tabBarHeight = 64 + (Platform.OS === 'android' ? Math.max(insets.bottom, 8) : insets.bottom);
+  const tabBarHeight = 52 + (Platform.OS === 'android' ? Math.max(insets.bottom, 12) : Math.max(insets.bottom, 14));
   const cart = useSelector((s: RootState) => s.orders.cart);
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const [updateCount, setUpdateCount] = useState(0);
@@ -172,10 +174,11 @@ export default function CustomerTabs({ navigation }: any) {
   };
 
   return (
-    <View style={styles.rootWrap}>
+    <View style={[styles.rootWrap, { backgroundColor: theme.colors.background }]}>
       <Tab.Navigator
         id="CustomerTabs"
         backBehavior="history"
+        tabBar={(props) => <FloatingPillTabBar {...props} />}
         screenOptions={getTabScreenOptions(theme.colors.tabBar, theme.colors.border, insets.bottom)}
       >
         <Tab.Screen
@@ -198,6 +201,22 @@ export default function CustomerTabs({ navigation }: any) {
               (tabNav as any).navigate('Home', { screen: 'HomeMain' });
             },
           })}
+        />
+        <Tab.Screen
+          name="Cart"
+          component={CartScreen}
+          options={{
+            tabBarIcon: ({ focused }) => (
+              <LivingTabBarItem
+                name="cart"
+                label="Cart"
+                focused={focused}
+                activeColor={theme.colors.tabBarActive}
+                inactiveColor={theme.colors.tabBarInactive}
+                badgeCount={cartItemCount}
+              />
+            ),
+          }}
         />
         <Tab.Screen
           name="Orders"
@@ -245,17 +264,6 @@ export default function CustomerTabs({ navigation }: any) {
         <Tab.Screen
           name="Profile"
           component={ProfileStackScreen}
-          options={{
-            tabBarIcon: ({ focused }) => (
-              <LivingTabBarItem
-                name="profile"
-                label="Profile"
-                focused={focused}
-                activeColor={theme.colors.tabBarActive}
-                inactiveColor={theme.colors.tabBarInactive}
-              />
-            ),
-          }}
           listeners={({ navigation: tabNav }) => ({
             tabPress: (e) => {
               (e as any).preventDefault();
@@ -268,12 +276,17 @@ export default function CustomerTabs({ navigation }: any) {
       {/* Floating Cart Icon on bottom right (visible across customer tabs, hidden on Cart screen) */}
       {!isCartScreen ? (
         <FloatingCartButton
-          bottomOffset={tabBarHeight + 14}
+          bottomOffset={tabBarHeight + 22}
+          collapsedBottomOffset={Platform.OS === 'android' ? Math.max(insets.bottom, 12) : Math.max(insets.bottom, 14)}
           onPress={handleOpenCart}
         />
       ) : null}
     </View>
   );
+}
+
+export default function CustomerTabs() {
+  return <CustomerTabShell />;
 }
 
 const styles = StyleSheet.create({

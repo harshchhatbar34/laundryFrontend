@@ -43,7 +43,7 @@ const Button: React.FC<ButtonProps> = ({
   style,
   textStyle,
 }) => {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
 
   const isDisabled = disabled || loading;
 
@@ -65,7 +65,7 @@ const Button: React.FC<ButtonProps> = ({
         return {
           gradient: true,
           gradientColors: theme.gradients.primary,
-          textColor: '#FFFFFF',
+          textColor: theme.colors.textInverse,
           shadow: theme.shadows.primary,
           backgroundColor: undefined,
           borderWidth: undefined,
@@ -75,7 +75,7 @@ const Button: React.FC<ButtonProps> = ({
         return {
           gradient: true,
           gradientColors: theme.gradients.gold,
-          textColor: '#0F172A',
+          textColor: theme.colors.textInverse,
           shadow: theme.shadows.gold,
           backgroundColor: undefined,
           borderWidth: undefined,
@@ -85,10 +85,10 @@ const Button: React.FC<ButtonProps> = ({
         return {
           gradient: false,
           gradientColors: undefined,
-          backgroundColor: theme.colors.primaryBg,
-          textColor: theme.colors.primary,
-          borderWidth: 0,
-          borderColor: undefined,
+          backgroundColor: isDark ? theme.colors.surfaceElevated : theme.colors.primaryBg,
+          textColor: isDark ? theme.colors.textPrimary : theme.colors.primary,
+          borderWidth: isDark ? 1 : 0,
+          borderColor: isDark ? theme.colors.border : undefined,
           shadow: undefined,
         };
       case 'outline':
@@ -113,13 +113,13 @@ const Button: React.FC<ButtonProps> = ({
         };
       case 'danger':
         return {
-          gradient: true,
-          gradientColors: theme.gradients.coral,
-          textColor: '#FFFFFF',
-          shadow: theme.shadows.error,
-          backgroundColor: undefined,
-          borderWidth: undefined,
-          borderColor: undefined,
+          gradient: !isDark,
+          gradientColors: isDark ? undefined : theme.gradients.coral,
+          textColor: isDark ? theme.colors.error : '#FFFFFF',
+          shadow: isDark ? undefined : theme.shadows.error,
+          backgroundColor: isDark ? theme.colors.errorBg : undefined,
+          borderWidth: isDark ? 1 : undefined,
+          borderColor: isDark ? 'rgba(239, 68, 68, 0.35)' : undefined,
         };
       default:
         return {

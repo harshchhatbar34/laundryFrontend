@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, FlatList, TouchableOpacity, Alert, StyleSheet, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { getServiceVisual } from '../../utils/helpers';
 import ScreenWrapper from '../../components/ui/ScreenWrapper';
 import Header from '../../components/ui/Header';
 import Card from '../../components/ui/Card';
 import Chip from '../../components/ui/Chip';
 import EmptyState from '../../components/ui/EmptyState';
+import CenteredLoader from '../../components/ui/CenteredLoader';
 import { useTheme } from '../../theme/ThemeContext';
 import { getServices as getOwnerServices, deleteServiceElement } from '../../api/owner';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -22,13 +24,16 @@ export default function ServiceManagementScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState('Services');
   const [data, setData] = useState<{ services: any[]; items: any[] }>({ services: [], items: [] });
+  const [initialLoading, setInitialLoading] = useState(true);
 
   const fetch = async (isSilent = false) => {
     try {
-      const r = await getOwnerServices(isSilent ? { hideLoader: true } : undefined);
+      const r = await getOwnerServices(isSilent ? { hideLoader: true } : { showLoader: true });
       if (r?.data) setData(r.data);
     } catch (e) {
       console.log(e);
+    } finally {
+      setInitialLoading(false);
     }
   };
 
@@ -58,13 +63,34 @@ export default function ServiceManagementScreen({ navigation }: Props) {
       onPress={() => navigation.navigate('AddServiceElement', { type, editItem: item })}
     >
       <View style={styles.row}>
-        {tab === 'Services' && (item.imageUrl || item.image) ? (
-          <Image
-            source={{ uri: item.imageUrl || item.image }}
-            style={{ width: 46, height: 46, borderRadius: 10, marginRight: 12 }}
-            resizeMode="cover"
-          />
-        ) : null}
+        {(() => {
+          const visual = getServiceVisual(item.name || item.serviceName || item.itemName || '', theme.mode === 'dark');
+          return tab === 'Services' && (item.imageUrl || item.image) ? (
+            <Image
+              source={{ uri: item.imageUrl || item.image }}
+              style={{ width: 48, height: 48, borderRadius: 16, marginRight: 12 }}
+              resizeMode="cover"
+            />
+          ) : (
+            <View
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 16,
+                backgroundColor: visual.bg,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 12,
+              }}
+            >
+              <Ionicons
+                name={tab === 'Services' ? visual.icon : tab === 'Materials' ? 'layers-outline' : 'shirt-outline'}
+                size={24}
+                color={visual.color}
+              />
+            </View>
+          );
+        })()}
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>{item.name || item.serviceName || item.itemName}</Text>
@@ -93,17 +119,28 @@ export default function ServiceManagementScreen({ navigation }: Props) {
     </Card>
   );
 
+  if (initialLoading && data.services.length === 0 && data.items.length === 0) {
+    return (
+      <ScreenWrapper edges={[]}>
+        <Header title="Services & Pricing" showBack onBack={() => navigation.goBack()} />
+        <CenteredLoader message="Loading services..." />
+      </ScreenWrapper>
+    );
+  }
+
   return (
     <ScreenWrapper edges={[]}>
       <Header title="Services & Pricing" showBack onBack={() => navigation.goBack()} />
-      <View style={styles.tabRow}>
-        {TABS.map((t) => <Chip key={t} label={t} selected={tab === t} onPress={() => setTab(t)} style={{ marginRight: 8 }} />)}
-      </View>
       <FlatList
         data={currentData || []}
         renderItem={renderItem}
         keyExtractor={(i, index) => i._id || `srv-mgmt-${tab}-${index}`}
         style={{ flex: 1 }}
+        ListHeaderComponent={
+          <View style={[styles.tabRow, { paddingHorizontal: 0, paddingTop: 0 }]}>
+            {TABS.map((t) => <Chip key={t} label={t} selected={tab === t} onPress={() => setTab(t)} style={{ marginRight: 8 }} />)}
+          </View>
+        }
         contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         ListEmptyComponent={<EmptyState icon="layers-outline" title={`No ${tab.toLowerCase()}`} />}
       />

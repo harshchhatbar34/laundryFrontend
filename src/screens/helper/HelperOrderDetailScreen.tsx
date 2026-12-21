@@ -9,6 +9,7 @@ import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Divider from '../../components/ui/Divider';
+import PickupProofCard from '../../components/order/PickupProofCard';
 import { useTheme } from '../../theme/ThemeContext';
 import { getHelperOrderDetail, acceptOrder, updateOrderStatus, failDelivery, updateBill } from '../../api/helper';
 import { getServices as getOwnerServices } from '../../api/owner';
@@ -29,6 +30,8 @@ export default function HelperOrderDetailScreen({ route, navigation }: Props) {
   const [order, setOrder] = useState<any>(null);
   const [verifiedItems, setVerifiedItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [pickupRemark, setPickupRemark] = useState('');
+  const [pickupImages, setPickupImages] = useState<string[]>([]);
 
   // Edit Order Items State
   const [isEditing, setIsEditing] = useState(false);
@@ -210,7 +213,7 @@ export default function HelperOrderDetailScreen({ route, navigation }: Props) {
     try {
       switch (action) {
         case 'accept': await acceptOrder(orderId); break;
-        case 'picked_up': await updateOrderStatus(orderId, 'picked_up'); break;
+        case 'picked_up': await updateOrderStatus(orderId, 'picked_up', undefined, { pickupRemark, pickupImages }); break;
         case 'processing': await updateOrderStatus(orderId, 'processing'); break;
         case 'ready': await updateOrderStatus(orderId, 'ready'); break;
         case 'out_for_delivery': await updateOrderStatus(orderId, 'out_for_delivery'); break;
@@ -599,6 +602,14 @@ export default function HelperOrderDetailScreen({ route, navigation }: Props) {
             </View>
           </Card>
         )}
+
+        <PickupProofCard
+          editable={order.status === 'accepted'}
+          remark={order.status === 'accepted' ? pickupRemark : (order.pickupRemark || '')}
+          images={order.status === 'accepted' ? pickupImages : (order.pickupImages || [])}
+          onChangeRemark={setPickupRemark}
+          onChangeImages={setPickupImages}
+        />
 
         <ActionButton />
 

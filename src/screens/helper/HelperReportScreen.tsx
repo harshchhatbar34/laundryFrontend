@@ -176,8 +176,19 @@ export default function HelperReportScreen() {
           <ActivityIndicator size="large" color={theme.colors.primary} />
         </View>
       ) : (
-        <ScrollView
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: 100 + insets.bottom }]}
+        <FlatList
+          data={completedOrders}
+          renderItem={renderOrderItem}
+          keyExtractor={(item) => item._id}
+          contentContainerStyle={[styles.scrollContent, { paddingHorizontal: 20, paddingBottom: 100 + insets.bottom }]}
+          ListHeaderComponent={
+            <View style={{ marginHorizontal: -20 }}>
+              {renderStatsCards()}
+              <Text style={[theme.typography.h3, { color: theme.colors.textPrimary, marginHorizontal: 20, marginTop: 24, marginBottom: 12 }]}>
+                Recent Deliveries
+              </Text>
+            </View>
+          }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -185,14 +196,7 @@ export default function HelperReportScreen() {
               colors={[theme.colors.primary]}
             />
           }
-        >
-          {renderStatsCards()}
-
-          <Text style={[theme.typography.h3, { color: theme.colors.textPrimary, marginHorizontal: 20, marginTop: 24, marginBottom: 12 }]}>
-            Recent Deliveries
-          </Text>
-
-          {completedOrders.length === 0 ? (
+          ListEmptyComponent={
             <View style={{ marginTop: 20 }}>
               <EmptyState
                 icon="receipt-outline"
@@ -200,16 +204,8 @@ export default function HelperReportScreen() {
                 description="Deliveries you complete will appear here with cash/upi breakdown."
               />
             </View>
-          ) : (
-            <FlatList
-              data={completedOrders}
-              renderItem={renderOrderItem}
-              keyExtractor={(item) => item._id}
-              scrollEnabled={false} // since it is inside a ScrollView
-              contentContainerStyle={{ paddingHorizontal: 20 }}
-            />
-          )}
-        </ScrollView>
+          }
+        />
       )}
     </ScreenWrapper>
   );

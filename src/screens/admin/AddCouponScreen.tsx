@@ -59,7 +59,7 @@ export default function AddCouponScreen({ route, navigation }: AddCouponScreenPr
     <ScreenWrapper edges={[]}>
       <Header title={isEdit ? 'Edit Coupon' : 'Add Coupon'} showBack onBack={() => navigation.goBack()} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           <Input label="Coupon Code" value={form.code} onChangeText={(v) => set('code', v)} icon="pricetag-outline" autoCapitalize="characters" />
           <Text style={[theme.typography.label, { color: theme.colors.textPrimary, marginBottom: 8 }]}>Discount Type</Text>
           <View style={{ flexDirection: 'row', marginBottom: 16 }}>

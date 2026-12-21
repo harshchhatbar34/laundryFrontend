@@ -1,14 +1,14 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, ScrollView, Alert, StyleSheet, Platform } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, StyleSheet, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useDispatch } from 'react-redux';
 import { showToast } from '../../store/slices/uiSlice';
 import ScreenWrapper from '../../components/ui/ScreenWrapper';
-import Header from '../../components/ui/Header';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Divider from '../../components/ui/Divider';
+import PickupProofCard from '../../components/order/PickupProofCard';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../theme/ThemeContext';
 import { getOrderDetail, cancelOrder, rescheduleDelivery, confirmOrderBill } from '../../api/orders';
@@ -76,19 +76,41 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
     }
   };
 
-  if (!order) return <ScreenWrapper><Header title="Order" showBack onBack={() => navigation.goBack()} /></ScreenWrapper>;
+  const topBar = (
+    <View style={[styles.topBar, { backgroundColor: theme.colors.background, borderBottomColor: theme.colors.divider }]}>
+      <TouchableOpacity
+        onPress={() => navigation.goBack()}
+        style={[styles.backBtn, { backgroundColor: theme.colors.surfaceVariant }]}
+        hitSlop={theme.hitSlop}
+      >
+        <Ionicons name="arrow-back" size={20} color={theme.colors.textPrimary} />
+      </TouchableOpacity>
+      <Text style={[theme.typography.h4, { color: theme.colors.textPrimary, marginLeft: 12 }]}>
+        Order Details
+      </Text>
+    </View>
+  );
+
+  if (!order) return <ScreenWrapper edges={['top']}>{topBar}</ScreenWrapper>;
 
   const currentIdx = ORDER_STATUS_FLOW.indexOf(order.status);
 
   return (
-    <ScreenWrapper edges={[]}>
-      <Header title={order.orderNumber || 'Order Details'} showBack onBack={() => navigation.goBack()} />
+    <ScreenWrapper edges={['top']}>
+      {topBar}
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 100 }}>
         <View style={styles.statusRow}>
+          <View style={{ flex: 1 }}>
+            {Boolean(order.orderNumber) ? (
+              <Text style={[theme.typography.h4, { color: theme.colors.textPrimary, fontWeight: '800', marginBottom: 4 }]}>
+                {order.orderNumber}
+              </Text>
+            ) : null}
+            <Text style={[theme.typography.bodySmall, { color: theme.colors.textSecondary }]}>
+              {formatDate(order.createdAt)}
+            </Text>
+          </View>
           <Badge status={order.status} size="medium" />
-          <Text style={[theme.typography.bodySmall, { color: theme.colors.textSecondary, marginLeft: 12 }]}>
-            {formatDate(order.createdAt)}
-          </Text>
         </View>
 
         {/* Rejection Reason Banner — shown to customer when order is rejected */}
@@ -100,7 +122,7 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
                 <Text style={[theme.typography.label, { color: '#991B1B', fontWeight: '700' }]}>Order Rejected by Shop</Text>
                 {order.rejectionReason || order.note ? (
                   <Text style={[theme.typography.bodySmall, { color: '#B91C1C', marginTop: 6, lineHeight: 18 }]}>
-                    💬 Reason: {order.rejectionReason || order.note}
+                    Reason: {order.rejectionReason || order.note}
                   </Text>
                 ) : (
                   <Text style={[theme.typography.bodySmall, { color: '#B91C1C', marginTop: 4, lineHeight: 16 }]}>
@@ -147,7 +169,7 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
         {order.helper && order.status !== 'pending' && order.status !== 'cancelled' && order.status !== 'rejected' && (
           <Card style={{ marginTop: 16, borderWidth: 1, borderColor: theme.colors.primary + '40' }} padding="medium">
             <Text style={[theme.typography.h4, { color: theme.colors.textPrimary, marginBottom: 12 }]}>
-              👤 Pickup Person Assigned
+              Pickup Person Assigned
             </Text>
 
             {/* Avatar + Name row */}
@@ -222,7 +244,7 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
         {/* Pickup Details & Address */}
         {(order.scheduledPickup || order.address) && (
           <Card style={{ marginTop: 16 }} padding="medium">
-            <Text style={[theme.typography.h4, { color: theme.colors.textPrimary, marginBottom: 12 }]}>🚚 Pickup Details</Text>
+            <Text style={[theme.typography.h4, { color: theme.colors.textPrimary, marginBottom: 12 }]}>Pickup Details</Text>
             
             {order.scheduledPickup && (
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
@@ -249,6 +271,8 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
             )}
           </Card>
         )}
+
+        <PickupProofCard remark={order.pickupRemark || ''} images={order.pickupImages || []} />
 
         {/* Bill Updated Warning Card */}
         {order.billUpdated && !order.billConfirmed && (
@@ -312,7 +336,9 @@ export default function OrderDetailScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  statusRow: { flexDirection: 'row', alignItems: 'center' },
+  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  backBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   timelineItem: { flexDirection: 'row' },
   timelineLeft: { alignItems: 'center', width: 20 },
   dot: {},

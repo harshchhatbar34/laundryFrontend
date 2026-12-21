@@ -7,13 +7,14 @@ import {
   StyleSheet,
   ActivityIndicator,
   Modal,
-  TextInput,
   Image,
   Alert,
   KeyboardAvoidingView,
   Platform,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import { useDispatch } from 'react-redux';
@@ -49,6 +50,7 @@ const CATEGORY_TABS = [
 
 export default function OwnerOffersScreen({ navigation }: Props) {
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
 
   const [activeTab, setActiveTab] = useState<string>('all');
@@ -307,66 +309,67 @@ export default function OwnerOffersScreen({ navigation }: Props) {
     return o.category === activeTab;
   });
 
+  const liveCount = offers.filter((o) => o.isActive).length;
+  const totalUses = offers.reduce((sum, o) => sum + (Number(o.usageCount) || 0), 0);
+
   return (
-    <ScreenWrapper edges={['top']}>
+    <ScreenWrapper edges={[]}>
       <Header
         title="Offers & Discounts"
         showBack
         onBack={() => navigation.goBack()}
-        rightIcon="add-circle"
-        onRightPress={() => {
-          setFormCode('');
-          setFormTitle('');
-          setFormDescription('');
-          setFormValue('');
-          setFormMaxDiscount('');
-          setFormMinOrderAmount('');
-          setFormImageUrl('');
-          setBuilderVisible(true);
-        }}
       />
 
       <ScrollView
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.colors.primary]} />
+        }
       >
+        {/* ── Summary Stats Strip ── */}
+        <View style={styles.statsRow}>
+          <View style={[styles.statTile, { backgroundColor: theme.colors.surface, borderColor: theme.colors.borderLight }]}>
+            <Text style={[styles.statValue, { color: theme.colors.textPrimary }]}>{offers.length}</Text>
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Total Offers</Text>
+          </View>
+          <View style={[styles.statTile, { backgroundColor: theme.colors.surface, borderColor: theme.colors.borderLight }]}>
+            <Text style={[styles.statValue, { color: theme.colors.success }]}>{liveCount}</Text>
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Live Now</Text>
+          </View>
+          <View style={[styles.statTile, { backgroundColor: theme.colors.surface, borderColor: theme.colors.borderLight }]}>
+            <Text style={[styles.statValue, { color: theme.colors.primary }]}>{totalUses}</Text>
+            <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>Redemptions</Text>
+          </View>
+        </View>
+
         {/* ── Quick Templates Section ── */}
         <View style={styles.section}>
           <Text style={[theme.typography.label, { color: theme.colors.textPrimary, marginBottom: 8 }]}>
-            ⚡ Quick Templates (One-Tap Pre-fill)
+            Quick Templates
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.templatesRow}>
-            <TouchableOpacity
-              onPress={() => applyTemplate('welcome')}
-              style={[styles.templatePill, { backgroundColor: isDark ? '#1E293B' : '#EFF6FF', borderColor: '#3B82F6' }]}
-            >
-              <Ionicons name="gift" size={16} color="#3B82F6" />
-              <Text style={[styles.templateText, { color: '#3B82F6' }]}>First Order 50% OFF</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => applyTemplate('flat100')}
-              style={[styles.templatePill, { backgroundColor: isDark ? '#1E293B' : '#ECFDF5', borderColor: '#10B981' }]}
-            >
-              <Ionicons name="cash" size={16} color="#10B981" />
-              <Text style={[styles.templateText, { color: '#10B981' }]}>Flat ₹100 OFF</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => applyTemplate('festive')}
-              style={[styles.templatePill, { backgroundColor: isDark ? '#1E293B' : '#FEF3C7', borderColor: '#F59E0B' }]}
-            >
-              <Ionicons name="sparkles" size={16} color="#F59E0B" />
-              <Text style={[styles.templateText, { color: '#F59E0B' }]}>Festive Sale 20%</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => applyTemplate('service')}
-              style={[styles.templatePill, { backgroundColor: isDark ? '#1E293B' : '#F5F3FF', borderColor: '#8B5CF6' }]}
-            >
-              <Ionicons name="shirt" size={16} color="#8B5CF6" />
-              <Text style={[styles.templateText, { color: '#8B5CF6' }]}>Service 25% OFF</Text>
-            </TouchableOpacity>
+            {[
+              { key: 'welcome' as const, icon: 'gift' as const, color: '#3B82F6', bg: isDark ? '#1E293B' : '#EFF6FF', title: 'Welcome', sub: '50% OFF 1st' },
+              { key: 'flat100' as const, icon: 'cash' as const, color: '#10B981', bg: isDark ? '#1E293B' : '#ECFDF5', title: 'Flat ₹100', sub: 'Min ₹499' },
+              { key: 'festive' as const, icon: 'sparkles' as const, color: '#F59E0B', bg: isDark ? '#1E293B' : '#FEF3C7', title: 'Festive', sub: '20% OFF' },
+              { key: 'service' as const, icon: 'shirt' as const, color: '#8B5CF6', bg: isDark ? '#1E293B' : '#F5F3FF', title: 'Service', sub: '25% OFF' },
+            ].map((t) => (
+              <TouchableOpacity
+                key={t.key}
+                activeOpacity={0.8}
+                onPress={() => applyTemplate(t.key)}
+                style={[styles.templateCard, { backgroundColor: t.bg, borderColor: t.color + '40' }]}
+              >
+                <View style={[styles.templateIconBox, { backgroundColor: t.color + '20' }]}>
+                  <Ionicons name={t.icon} size={16} color={t.color} />
+                </View>
+                <Text style={[styles.templateTitle, { color: theme.colors.textPrimary }]}>{t.title}</Text>
+                <Text style={[styles.templateSub, { color: t.color }]}>{t.sub}</Text>
+              </TouchableOpacity>
+            ))}
           </ScrollView>
         </View>
 
@@ -375,6 +378,7 @@ export default function OwnerOffersScreen({ navigation }: Props) {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow}>
             {CATEGORY_TABS.map((tab) => {
               const selected = activeTab === tab.key;
+              const count = tab.key === 'all' ? offers.length : offers.filter((o) => o.category === tab.key).length;
               return (
                 <TouchableOpacity
                   key={tab.key}
@@ -401,7 +405,7 @@ export default function OwnerOffersScreen({ navigation }: Props) {
                       },
                     ]}
                   >
-                    {tab.label}
+                    {tab.label} ({count})
                   </Text>
                 </TouchableOpacity>
               );
@@ -424,7 +428,7 @@ export default function OwnerOffersScreen({ navigation }: Props) {
             description={
               activeTab === 'all'
                 ? 'Create your first marketing offer to attract and retain laundry customers!'
-                : `No active ${activeTab} offers. Tap Quick Templates or "+ Create Offer" above.`
+                : `No active ${activeTab} offers. Tap Quick Templates or "+" below.`
             }
           />
         ) : (
@@ -435,12 +439,19 @@ export default function OwnerOffersScreen({ navigation }: Props) {
 
             const badgeColor = isWelcome ? '#3B82F6' : isCart ? '#10B981' : '#8B5CF6';
             const badgeBg = isWelcome ? 'rgba(59, 130, 246, 0.12)' : isCart ? 'rgba(16, 185, 129, 0.12)' : 'rgba(139, 92, 246, 0.12)';
-            const badgeLabel = isWelcome ? 'Welcome Offer' : isCart ? 'Cart Discount' : 'Service Offer';
+            const badgeLabel = isWelcome ? 'Welcome' : isCart ? 'Cart Discount' : 'Service Offer';
+            const discountHero = offer.type === 'percentage' ? `${offer.value}% OFF` : `₹${offer.value} OFF`;
 
             return (
-              <FadeSlideIn key={offer._id || index} delay={index * 50}>
-                <Card padding="medium" style={{ marginBottom: 14 }}>
-                  {/* Top Bar: Badge & Live Toggle */}
+              <FadeSlideIn key={offer._id || index} delay={index * 40}>
+                <Card
+                  padding="medium"
+                  style={[
+                    styles.offerCard,
+                    { borderLeftColor: badgeColor, opacity: offer.isActive ? 1 : 0.72 },
+                  ]}
+                >
+                  {/* Top Bar: Category Badge & Controls */}
                   <View style={styles.cardHeader}>
                     <View style={[styles.categoryBadge, { backgroundColor: badgeBg }]}>
                       <Ionicons
@@ -466,23 +477,30 @@ export default function OwnerOffersScreen({ navigation }: Props) {
                     </View>
                   </View>
 
-                  {/* Code & Title */}
-                  <View style={styles.cardMain}>
-                    <View style={styles.codeRow}>
-                      <View style={[styles.codePill, { borderColor: theme.colors.primary, backgroundColor: theme.colors.primary + '10' }]}>
-                        <Text style={[styles.codeText, { color: theme.colors.primary }]}>{offer.code}</Text>
-                      </View>
-                      <TouchableOpacity onPress={() => handleCopyCode(offer.code)} style={styles.copyBtn}>
-                        <Ionicons name="copy-outline" size={15} color={theme.colors.textMuted} />
-                      </TouchableOpacity>
-                    </View>
+                  {/* Hero Row: Coupon Code + Discount Callout */}
+                  <View style={styles.heroRow}>
+                    <TouchableOpacity
+                      onPress={() => handleCopyCode(offer.code)}
+                      activeOpacity={0.7}
+                      style={[styles.codePill, { borderColor: badgeColor, backgroundColor: badgeColor + '10' }]}
+                    >
+                      <Text style={[styles.codeText, { color: badgeColor }]}>{offer.code}</Text>
+                      <Ionicons name="copy-outline" size={14} color={badgeColor} style={{ marginLeft: 6 }} />
+                    </TouchableOpacity>
 
-                    <Text style={[theme.typography.h4, { color: theme.colors.textPrimary, marginTop: 8 }]}>
-                      {offer.title || `${offer.value}${offer.type === 'percentage' ? '% OFF' : '₹ OFF'}`}
+                    <Text style={[styles.discountHeroText, { color: theme.colors.textPrimary }]}>
+                      {discountHero}
+                    </Text>
+                  </View>
+
+                  {/* Title & Description */}
+                  <View style={styles.cardMain}>
+                    <Text style={[theme.typography.h4, { color: theme.colors.textPrimary }]}>
+                      {offer.title || discountHero}
                     </Text>
 
                     {offer.description ? (
-                      <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 4 }]}>
+                      <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 3 }]}>
                         {offer.description}
                       </Text>
                     ) : null}
@@ -490,18 +508,11 @@ export default function OwnerOffersScreen({ navigation }: Props) {
 
                   {/* Conditions Chips */}
                   <View style={styles.conditionsWrap}>
-                    <View style={[styles.conditionChip, { backgroundColor: theme.colors.surfaceVariant }]}>
-                      <Ionicons name="pricetag-outline" size={12} color={theme.colors.textSecondary} />
-                      <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginLeft: 4 }]}>
-                        {offer.type === 'percentage' ? `${offer.value}% OFF` : `₹${offer.value} Flat OFF`}
-                      </Text>
-                    </View>
-
                     {offer.maxDiscount ? (
                       <View style={[styles.conditionChip, { backgroundColor: theme.colors.surfaceVariant }]}>
                         <Ionicons name="arrow-up-circle-outline" size={12} color={theme.colors.textSecondary} />
                         <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginLeft: 4 }]}>
-                          Max: ₹{offer.maxDiscount}
+                          Max ₹{offer.maxDiscount}
                         </Text>
                       </View>
                     ) : null}
@@ -510,7 +521,7 @@ export default function OwnerOffersScreen({ navigation }: Props) {
                       <View style={[styles.conditionChip, { backgroundColor: theme.colors.surfaceVariant }]}>
                         <Ionicons name="cart-outline" size={12} color={theme.colors.textSecondary} />
                         <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginLeft: 4 }]}>
-                          Min Order: ₹{offer.minOrderAmount}
+                          Min ₹{offer.minOrderAmount}
                         </Text>
                       </View>
                     ) : null}
@@ -528,7 +539,7 @@ export default function OwnerOffersScreen({ navigation }: Props) {
                       <View style={[styles.conditionChip, { backgroundColor: 'rgba(139, 92, 246, 0.12)' }]}>
                         <Ionicons name="shirt-outline" size={12} color="#8B5CF6" />
                         <Text style={[theme.typography.caption, { color: '#8B5CF6', marginLeft: 4 }]}>
-                          Service: {offer.serviceName}
+                          {offer.serviceName}
                         </Text>
                       </View>
                     ) : null}
@@ -540,7 +551,7 @@ export default function OwnerOffersScreen({ navigation }: Props) {
                       <Image source={{ uri: offer.imageUrl }} style={styles.bannerPreviewImg} resizeMode="cover" />
                       <View style={styles.bannerTag}>
                         <Ionicons name="home-outline" size={11} color="#FFF" />
-                        <Text style={styles.bannerTagText}>Home Top Banner</Text>
+                        <Text style={styles.bannerTagText}>Home Banner</Text>
                       </View>
                     </View>
                   ) : null}
@@ -550,14 +561,22 @@ export default function OwnerOffersScreen({ navigation }: Props) {
                     <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>
                       Used {offer.usageCount || 0} times
                     </Text>
-                    <Text
-                      style={[
-                        theme.typography.caption,
-                        { color: offer.isActive ? theme.colors.success : theme.colors.textMuted, fontWeight: '600' },
-                      ]}
-                    >
-                      {offer.isActive ? '● Live' : '○ Paused'}
-                    </Text>
+                    <View style={styles.statusPill}>
+                      <View
+                        style={[
+                          styles.statusDot,
+                          { backgroundColor: offer.isActive ? theme.colors.success : theme.colors.textMuted },
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          theme.typography.caption,
+                          { color: offer.isActive ? theme.colors.success : theme.colors.textMuted, fontWeight: '600' },
+                        ]}
+                      >
+                        {offer.isActive ? 'Live' : 'Paused'}
+                      </Text>
+                    </View>
                   </View>
                 </Card>
               </FadeSlideIn>
@@ -565,6 +584,28 @@ export default function OwnerOffersScreen({ navigation }: Props) {
           })
         )}
       </ScrollView>
+
+      {/* Bottom-right FAB — consistent with other management screens */}
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => {
+          setFormCode('');
+          setFormTitle('');
+          setFormDescription('');
+          setFormValue('');
+          setFormMaxDiscount('');
+          setFormMinOrderAmount('');
+          setFormImageUrl('');
+          setBuilderVisible(true);
+        }}
+        style={[
+          styles.fab,
+          { backgroundColor: theme.colors.primary, bottom: 84 + insets.bottom, right: 24 },
+          theme.shadows.primary as any,
+        ]}
+      >
+        <Ionicons name="add" size={28} color="#FFF" />
+      </TouchableOpacity>
 
       {/* ── Custom Offer Builder Modal ── */}
       <Modal
@@ -575,7 +616,7 @@ export default function OwnerOffersScreen({ navigation }: Props) {
       >
         <KeyboardAvoidingView
           style={styles.modalBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <View style={[styles.modalCard, { backgroundColor: theme.colors.surface }]}>
             <View style={styles.modalHeader}>
@@ -587,7 +628,12 @@ export default function OwnerOffersScreen({ navigation }: Props) {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardDismissMode="on-drag"
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: 20 }}
+            >
               {/* 1. Category Selector */}
               <Text style={[theme.typography.labelSmall, { color: theme.colors.textSecondary, marginBottom: 8 }]}>
                 1. Select Discount Category *
@@ -912,7 +958,18 @@ export default function OwnerOffersScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   container: {
     padding: 16,
-    paddingBottom: 80,
+    paddingBottom: 120,
+  },
+  fab: {
+    position: 'absolute',
+    right: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 999,
+    elevation: 8,
   },
   center: {
     paddingVertical: 60,
@@ -922,23 +979,81 @@ const styles = StyleSheet.create({
   section: {
     marginBottom: 14,
   },
+  statsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 16,
+  },
+  statTile: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  statValue: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  statLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 2,
+  },
   templatesRow: {
     flexDirection: 'row',
-    gap: 8,
-    paddingVertical: 4,
+    gap: 10,
+    paddingVertical: 2,
   },
-  templatePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
+  templateCard: {
+    width: 104,
+    padding: 10,
+    borderRadius: 12,
     borderWidth: 1,
+    alignItems: 'flex-start',
   },
-  templateText: {
+  templateIconBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  templateTitle: {
     fontSize: 12,
     fontWeight: '700',
-    marginLeft: 6,
+  },
+  templateSub: {
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: 1,
+  },
+  offerCard: {
+    marginBottom: 14,
+    borderLeftWidth: 4,
+  },
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  discountHeroText: {
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
   tabsWrapper: {
     marginBottom: 14,

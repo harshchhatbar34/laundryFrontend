@@ -182,37 +182,39 @@ export default function AdminOrderListScreen() {
         showBack={navigation.canGoBack()} 
         onBack={() => navigation.goBack()} 
       />
-      <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
-        <SearchBar
-          placeholder="Search order no., customer, shop..."
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          resultCount={orders.length}
-        />
-      </View>
-      
-      <View>
-        <FlatList
-          data={STATUS_FILTERS}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyExtractor={(item) => item.value}
-          contentContainerStyle={styles.filterList}
-          renderItem={({ item }) => (
-            <Chip
-              label={item.label}
-              selected={statusFilter === item.value}
-              onPress={() => setStatusFilter(item.value)}
-              style={{ marginRight: 8 }}
-            />
-          )}
-        />
-      </View>
-
       <FlatList
         data={orders}
         renderItem={renderItem}
         keyExtractor={(i) => i._id}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        ListHeaderComponent={
+          <View>
+            <View style={{ paddingTop: 4, paddingBottom: 8 }}>
+              <SearchBar
+                placeholder="Search order no., customer, shop..."
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                resultCount={orders.length}
+              />
+            </View>
+            <FlatList
+              data={STATUS_FILTERS}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(item) => item.value}
+              contentContainerStyle={[styles.filterList, { paddingHorizontal: 0 }]}
+              renderItem={({ item }) => (
+                <Chip
+                  label={item.label}
+                  selected={statusFilter === item.value}
+                  onPress={() => setStatusFilter(item.value)}
+                  style={{ marginRight: 8 }}
+                />
+              )}
+            />
+          </View>
+        }
         refreshControl={<RefreshControl refreshing={loading} onRefresh={fetchOrders} colors={[theme.colors.primary]} />}
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         ListEmptyComponent={

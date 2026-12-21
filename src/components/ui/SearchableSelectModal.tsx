@@ -251,6 +251,7 @@ const SearchableSelectModal: React.FC<SearchableSelectModalProps> = ({
               data={filteredItems}
               keyExtractor={(item, index) => `${item}-${index}`}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               contentContainerStyle={styles.listContent}
               ListHeaderComponent={
                 showCustomOption ? (

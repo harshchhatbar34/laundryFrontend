@@ -4,6 +4,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../theme/ThemeContext';
 
 interface StatCardProps {
@@ -44,9 +45,20 @@ const StatCard: React.FC<StatCardProps> = ({
       ]}
     >
       <View style={styles.topRow}>
-        <View style={[styles.iconWrap, { backgroundColor: accentColor + '16' }]}>
-          <Ionicons name={icon} size={22} color={accentColor} />
-        </View>
+        {color ? (
+          <View style={[styles.iconWrap, { backgroundColor: accentColor + '16' }]}>
+            <Ionicons name={icon} size={22} color={accentColor} />
+          </View>
+        ) : (
+          <LinearGradient
+            colors={theme.gradients.primary as [string, string]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.iconWrap}
+          >
+            <Ionicons name={icon} size={22} color="#FFFFFF" />
+          </LinearGradient>
+        )}
 
         {trend ? (
           <View

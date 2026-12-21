@@ -1,6 +1,6 @@
 import React, { useEffect, useCallback } from 'react';
 import { View, ActivityIndicator, Linking } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { navigationRef } from './navigationRef';
 import { useSelector, useDispatch } from 'react-redux';
 import { loadUser } from '../store/slices/authSlice';
@@ -44,17 +44,23 @@ export default function AppNavigator() {
       const token = params.get('token');
       const path = url.replace(/^[a-zA-Z0-9+\-.]+:\/\//, '').split('?')[0];
 
-      if ((path === 'register' || path.endsWith('/register')) && navigationRef.current) {
-        // If not logged in, navigate to Register with optional referral code
-        (navigationRef.current as any).navigate('Register', refCode ? { referralCode: refCode } : undefined);
-      } else if ((path === 'set-password' || path === 'reset-password' || path.endsWith('/set-password') || path.endsWith('/reset-password')) && token && navigationRef.current) {
+      if ((path === 'register' || path.endsWith('/register')) && !isLoggedIn && navigationRef.current) {
+        const safeRef = refCode && /^[A-Za-z0-9_-]{2,32}$/.test(refCode) ? refCode : undefined;
+        (navigationRef.current as any).navigate('Register', safeRef ? { referralCode: safeRef } : undefined);
+      } else if (
+        (path === 'set-password' || path === 'reset-password' || path.endsWith('/set-password') || path.endsWith('/reset-password')) &&
+        !isLoggedIn &&
+        token &&
+        /^[A-Za-z0-9._-]{16,}$/.test(token) &&
+        navigationRef.current
+      ) {
         // Navigate to SetPassword screen with reset token
         (navigationRef.current as any).navigate('SetPassword', { token });
       }
     } catch (e) {
       if (__DEV__) console.warn('Error parsing deep link:', e);
     }
-  }, []);
+  }, [isLoggedIn]);
 
   useEffect(() => {
     // Handle link that opened the app from cold start
@@ -70,7 +76,7 @@ export default function AppNavigator() {
     if (!navigationRef.current || !data) return;
 
     const orderId = data.orderId;
-    if (!orderId) return;
+    if (typeof orderId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(orderId)) return;
 
     // Navigate based on the logged-in user's role
     if (user?.role === USER_ROLES.CUSTOMER) {
@@ -129,7 +135,6 @@ export default function AppNavigator() {
     prefixes: [
       'laundroflow://',
       'https://laundry-backend-eta.vercel.app',
-      'http://laundry-backend-eta.vercel.app',
     ],
     config: {
       screens: {
@@ -139,8 +144,22 @@ export default function AppNavigator() {
     },
   };
 
+  const baseNavTheme = theme.mode === 'dark' ? DarkTheme : DefaultTheme;
+  const navTheme = {
+    ...baseNavTheme,
+    colors: {
+      ...baseNavTheme.colors,
+      primary: theme.colors.primary,
+      background: theme.colors.background,
+      card: theme.colors.surface,
+      text: theme.colors.textPrimary,
+      border: theme.colors.border,
+      notification: theme.colors.primary,
+    },
+  };
+
   return (
-    <NavigationContainer ref={navigationRef} linking={linking}>
+    <NavigationContainer ref={navigationRef} linking={linking} theme={navTheme}>
       {getNavigator()}
     </NavigationContainer>
   );

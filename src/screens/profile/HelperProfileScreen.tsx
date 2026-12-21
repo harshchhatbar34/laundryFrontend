@@ -216,7 +216,7 @@ export default function HelperProfileScreen({ navigation }: Props) {
       <ScrollView
         contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
         showsVerticalScrollIndicator={false}
-      >
+       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         {/* ── Unified Hero Banner (My Profile Header + Helper Hero) ────── */}
         <LinearGradient
           colors={theme.gradients.ocean as any}

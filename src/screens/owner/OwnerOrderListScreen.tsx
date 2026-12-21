@@ -20,6 +20,7 @@ import Header from '../../components/ui/Header';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
+import CenteredLoader from '../../components/ui/CenteredLoader';
 import FadeSlideIn from '../../animations/FadeSlideIn';
 import { useTheme } from '../../theme/ThemeContext';
 import { respondToOrder, getOwnerOrders, getBranches } from '../../api/owner';
@@ -69,7 +70,8 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
 
   const [branches, setBranches] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [filtersCollapsed, setFiltersCollapsed] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [filtersCollapsed, setFiltersCollapsed] = useState(true);
 
   // Filter States (Draft vs Applied)
   const [draftFromDate, setDraftFromDate] = useState('');
@@ -118,12 +120,14 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
       if (appliedFromDate) params.startDate = appliedFromDate;
       if (appliedToDate) params.endDate = appliedToDate;
 
-      const r = await getOwnerOrders(params, isSilent ? { hideLoader: true } : undefined);
+      const r = await getOwnerOrders(params, isSilent ? { hideLoader: true } : { showLoader: true });
       if (r?.data) {
         setOrders(Array.isArray(r.data) ? r.data : r.data.orders || []);
       }
     } catch (e) {
       console.log('fetch owner orders error:', e);
+    } finally {
+      setInitialLoading(false);
     }
   }, [appliedStatus, appliedBranch, appliedPaymentMode, appliedFromDate, appliedToDate]);
 
@@ -335,21 +339,21 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
         style={[
           styles.filtersToggleHeader,
           {
-            backgroundColor: isDark ? '#0A222F' : '#FEF3C7',
-            borderColor: isDark ? '#1B3946' : '#FDE68A',
+            backgroundColor: isDark ? theme.colors.surface : theme.colors.primaryBg,
+            borderColor: theme.colors.border,
           },
         ]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Ionicons name="funnel-outline" size={17} color="#F59E0B" />
-          <Text style={[theme.typography.label, { color: '#F59E0B', marginLeft: 8, letterSpacing: 0.8 }]}>
+          <Ionicons name="funnel-outline" size={17} color={theme.colors.primary} />
+          <Text style={[theme.typography.label, { color: theme.colors.primary, marginLeft: 8, letterSpacing: 0.8 }]}>
             ORDER FILTERS
           </Text>
         </View>
         <Ionicons
           name={filtersCollapsed ? 'chevron-down' : 'chevron-up'}
           size={20}
-          color="#F59E0B"
+          color={theme.colors.primary}
         />
       </TouchableOpacity>
 
@@ -359,8 +363,8 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
           style={[
             styles.filterBox,
             {
-              backgroundColor: isDark ? '#0E2C3B' : theme.colors.surface,
-              borderColor: isDark ? '#1B3946' : theme.colors.border,
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
             },
           ]}
         >
@@ -483,12 +487,12 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
                 style={[
                   styles.dropdownInput,
                   {
-                    backgroundColor: isDark ? '#071923' : theme.colors.inputBg,
-                    borderColor: draftStatus !== 'all' ? theme.colors.primary : theme.colors.border,
+                    backgroundColor: theme.colors.inputBg,
+                    borderColor: draftStatus !== 'all' ? theme.colors.primary : theme.colors.inputBorder,
                   },
                 ]}
               >
-                <Ionicons name="layers-outline" size={18} color="#F59E0B" />
+                <Ionicons name="layers-outline" size={18} color={theme.colors.primary} />
                 <Text style={[styles.dropdownText, { color: theme.colors.textPrimary }]} numberOfLines={1}>
                   {selectedStatusLabel}
                 </Text>
@@ -505,8 +509,8 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
                 style={[
                   styles.dropdownInput,
                   {
-                    backgroundColor: isDark ? '#071923' : theme.colors.inputBg,
-                    borderColor: draftBranch !== 'all' ? theme.colors.primary : theme.colors.border,
+                    backgroundColor: theme.colors.inputBg,
+                    borderColor: draftBranch !== 'all' ? theme.colors.primary : theme.colors.inputBorder,
                   },
                 ]}
               >
@@ -528,8 +532,8 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
               style={[
                 styles.dropdownInput,
                 {
-                  backgroundColor: isDark ? '#071923' : theme.colors.inputBg,
-                  borderColor: draftPaymentMode !== 'all' ? theme.colors.primary : theme.colors.border,
+                  backgroundColor: theme.colors.inputBg,
+                  borderColor: draftPaymentMode !== 'all' ? theme.colors.primary : theme.colors.inputBorder,
                 },
               ]}
             >
@@ -549,7 +553,7 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
               style={[
                 styles.resetBtn,
                 {
-                  backgroundColor: isDark ? '#071923' : theme.colors.surfaceVariant,
+                  backgroundColor: theme.colors.surfaceVariant,
                   borderColor: theme.colors.borderLight,
                 },
               ]}
@@ -563,10 +567,10 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={handleApplyFilters}
-              style={[styles.applyBtn, { backgroundColor: isDark ? '#EAB308' : theme.colors.primary }]}
+              style={[styles.applyBtn, { backgroundColor: theme.colors.primary }]}
             >
-              <Ionicons name="checkmark-circle" size={18} color="#000000" />
-              <Text style={[theme.typography.labelSmall, { color: '#000000', marginLeft: 6, fontWeight: '700' }]}>
+              <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
+              <Text style={[theme.typography.labelSmall, { color: '#FFFFFF', marginLeft: 6, fontWeight: '700' }]}>
                 Apply Filters
               </Text>
             </TouchableOpacity>
@@ -581,20 +585,20 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
           style={[
             styles.revenueCard,
             {
-              backgroundColor: isDark ? '#0E2C3B' : theme.colors.card,
-              borderColor: isDark ? '#1B3946' : theme.colors.borderLight,
+              backgroundColor: theme.colors.card,
+              borderColor: theme.colors.borderLight,
             },
           ]}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-            <View style={[styles.revenueIconWrap, { backgroundColor: isDark ? 'rgba(234, 179, 8, 0.15)' : theme.colors.primaryBg }]}>
-              <Ionicons name="cash-outline" size={18} color={isDark ? '#EAB308' : theme.colors.primary} />
+            <View style={[styles.revenueIconWrap, { backgroundColor: theme.colors.primaryBg }]}>
+              <Ionicons name="cash-outline" size={18} color={theme.colors.primary} />
             </View>
             <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginLeft: 8, fontWeight: '600' }]}>
               Total Revenue
             </Text>
           </View>
-          <Text style={[styles.revenueAmountText, { color: isDark ? '#EAB308' : theme.colors.textPrimary }]}>
+          <Text style={[styles.revenueAmountText, { color: isDark ? theme.colors.primaryLight : theme.colors.textPrimary }]}>
             {formatPrice(totalRevenue)}
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
@@ -610,8 +614,8 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
           style={[
             styles.revenueCard,
             {
-              backgroundColor: isDark ? '#0E2C3B' : theme.colors.card,
-              borderColor: isDark ? '#1B3946' : theme.colors.borderLight,
+              backgroundColor: theme.colors.card,
+              borderColor: theme.colors.borderLight,
             },
           ]}
         >
@@ -647,13 +651,13 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
             style={[
               styles.dateHeaderBadge,
               {
-                backgroundColor: isDark ? '#0A222F' : '#FEF3C7',
-                borderColor: isDark ? '#1B3946' : '#FDE68A',
+                backgroundColor: isDark ? theme.colors.surface : theme.colors.primaryBg,
+                borderColor: theme.colors.borderLight,
               },
             ]}
           >
-            <Ionicons name="calendar" size={13} color="#F59E0B" />
-            <Text style={[theme.typography.caption, { color: isDark ? '#F1F5F9' : '#92400E', fontWeight: '700', marginLeft: 6 }]}>
+            <Ionicons name="calendar" size={13} color={theme.colors.primary} />
+            <Text style={[theme.typography.caption, { color: theme.colors.textPrimary, fontWeight: '700', marginLeft: 6 }]}>
               {group.dateLabel}
             </Text>
           </View>
@@ -772,6 +776,21 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
     </FadeSlideIn>
   );
 
+  if (initialLoading && orders.length === 0) {
+    return (
+      <ScreenWrapper edges={[]}>
+        <Header
+          title="My Orders"
+          showBack
+          onBack={() => navigation.goBack()}
+          rightIcon={filtersCollapsed ? 'funnel-outline' : 'funnel'}
+          onRightPress={() => setFiltersCollapsed((prev) => !prev)}
+        />
+        <CenteredLoader message="Loading orders..." />
+      </ScreenWrapper>
+    );
+  }
+
   return (
     <ScreenWrapper edges={[]}>
       {/* Screen Header with Filter Toggle Button */}
@@ -788,6 +807,8 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
         data={groupedOrders}
         renderItem={renderDateGroup}
         keyExtractor={(item) => item.dateKey}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         ListHeaderComponent={renderHeader}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100 + insets.bottom }}
         refreshControl={
@@ -910,7 +931,7 @@ export default function OwnerOrderListScreen({ navigation }: Props) {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={{ maxHeight: 380 }}>
+            <ScrollView style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
               {pickerModalType === 'status' &&
                 STATUS_OPTIONS.map((opt) => {
                   const isSelected = draftStatus === opt.value;

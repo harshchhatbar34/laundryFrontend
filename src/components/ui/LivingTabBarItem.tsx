@@ -1,26 +1,8 @@
-/**
- * LivingTabBarItem — Next-Gen Living Navigation Icon System
- *
- * Wide Zomato-style active capsule pill (~90% slot width, borderRadius 22)
- * + high-contrast slate text (#334155, 11.5px, 600 weight) for unselected tabs.
- */
-
 import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-
-import {
-  DashboardLivingIcon,
-  HomeLivingIcon,
-  ProfileLivingIcon,
-  BranchesLivingIcon,
-  ServicesLivingIcon,
-  OrdersLivingIcon,
-  CartLivingIcon,
-  PricingLivingIcon,
-  ReportsLivingIcon,
-  SettingsLivingIcon,
-} from './living-icons';
+import { useTheme } from '../../theme/ThemeContext';
 
 export type LivingIconType =
   | 'dashboard'
@@ -42,7 +24,21 @@ export interface LivingTabBarItemProps {
   inactiveColor: string;
   pillColor?: string;
   badgeCount?: number;
+  horizontal?: boolean;
 }
+
+const ICON_MAP: Record<LivingIconType, { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }> = {
+  home: { active: 'home', inactive: 'home-outline' },
+  orders: { active: 'receipt', inactive: 'receipt-outline' },
+  profile: { active: 'person', inactive: 'person-outline' },
+  dashboard: { active: 'grid', inactive: 'grid-outline' },
+  branches: { active: 'storefront', inactive: 'storefront-outline' },
+  services: { active: 'shirt', inactive: 'shirt-outline' },
+  cart: { active: 'cart', inactive: 'cart-outline' },
+  pricing: { active: 'pricetag', inactive: 'pricetag-outline' },
+  reports: { active: 'bar-chart', inactive: 'bar-chart-outline' },
+  settings: { active: 'settings', inactive: 'settings-outline' },
+};
 
 export const LivingTabBarItem: React.FC<LivingTabBarItemProps> = ({
   name,
@@ -50,16 +46,14 @@ export const LivingTabBarItem: React.FC<LivingTabBarItemProps> = ({
   focused,
   activeColor,
   inactiveColor,
-  pillColor,
   badgeCount,
+  horizontal = false,
 }) => {
+  const { theme, isDark } = useTheme();
   const isFirstRender = useRef(true);
-
-  // Pill scale
-  const pillScaleAnim = useRef(new Animated.Value(focused ? 1 : 0.95)).current;
-
-  // Label opacity
-  const labelOpacityAnim = useRef(new Animated.Value(focused ? 1 : 0.9)).current;
+  const scaleAnim = useRef(new Animated.Value(focused ? 1.08 : 1)).current;
+  const liftAnim = useRef(new Animated.Value(focused ? -1.5 : 0)).current;
+  const rotateAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (isFirstRender.current) {
@@ -67,102 +61,77 @@ export const LivingTabBarItem: React.FC<LivingTabBarItemProps> = ({
       return;
     }
 
-    // iOS-only haptic feedback on tab tap
     if (focused && Platform.OS === 'ios') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     }
 
-    // Expand/collapse pill container
-    Animated.parallel([
-      Animated.spring(pillScaleAnim, {
-        toValue: focused ? 1 : 0.95,
-        friction: 6,
-        tension: 160,
-        useNativeDriver: true,
-      }),
-      Animated.timing(labelOpacityAnim, {
-        toValue: focused ? 1 : 0.9,
-        duration: 180,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [focused, pillScaleAnim, labelOpacityAnim]);
-
-  // Soft tint background when focused
-  const pillBg = pillColor ?? activeColor + '18';
-
-  const iconColor = focused ? activeColor : inactiveColor;
-  const textColor = focused ? activeColor : inactiveColor;
-
-  const renderIcon = () => {
-    const iconKey = `${name}-${focused ? 'active' : 'inactive'}`;
-    switch (name) {
-      case 'dashboard':
-        return <DashboardLivingIcon key={iconKey} focused={focused} color={iconColor} size={21} />;
-      case 'home':
-        return <HomeLivingIcon key={iconKey} focused={focused} color={iconColor} size={21} />;
-      case 'profile':
-        return <ProfileLivingIcon key={iconKey} focused={focused} color={iconColor} size={21} />;
-      case 'branches':
-        return <BranchesLivingIcon key={iconKey} focused={focused} color={iconColor} size={21} />;
-      case 'services':
-        return <ServicesLivingIcon key={iconKey} focused={focused} color={iconColor} size={21} />;
-      case 'orders':
-        return <OrdersLivingIcon key={iconKey} focused={focused} color={iconColor} size={21} />;
-      case 'cart':
-        return <CartLivingIcon key={iconKey} focused={focused} color={iconColor} size={21} />;
-      case 'pricing':
-        return <PricingLivingIcon key={iconKey} focused={focused} color={iconColor} size={21} />;
-      case 'reports':
-        return <ReportsLivingIcon key={iconKey} focused={focused} color={iconColor} size={21} />;
-      case 'settings':
-        return <SettingsLivingIcon key={iconKey} focused={focused} color={iconColor} size={21} />;
-      default:
-        return <DashboardLivingIcon focused={focused} color={iconColor} size={21} />;
+    if (focused) {
+      rotateAnim.setValue(0);
+      Animated.parallel([
+        Animated.sequence([
+          Animated.timing(scaleAnim, { toValue: 1.24, duration: 100, useNativeDriver: true }),
+          Animated.spring(scaleAnim, { toValue: 1.08, friction: 5, tension: 170, useNativeDriver: true }),
+        ]),
+        Animated.sequence([
+          Animated.timing(liftAnim, { toValue: -5, duration: 100, useNativeDriver: true }),
+          Animated.spring(liftAnim, { toValue: -1.5, friction: 5, tension: 170, useNativeDriver: true }),
+        ]),
+        name === 'settings'
+          ? Animated.timing(rotateAnim, { toValue: 1, duration: 320, useNativeDriver: true })
+          : Animated.sequence([
+              Animated.timing(rotateAnim, { toValue: -0.15, duration: 70, useNativeDriver: true }),
+              Animated.timing(rotateAnim, { toValue: 0.12, duration: 90, useNativeDriver: true }),
+              Animated.spring(rotateAnim, { toValue: 0, friction: 5, tension: 180, useNativeDriver: true }),
+            ]),
+      ]).start();
+    } else {
+      Animated.parallel([
+        Animated.spring(scaleAnim, { toValue: 1, friction: 7, tension: 160, useNativeDriver: true }),
+        Animated.spring(liftAnim, { toValue: 0, friction: 7, tension: 160, useNativeDriver: true }),
+      ]).start();
     }
-  };
+  }, [focused, name, scaleAnim, liftAnim, rotateAnim]);
+
+  const spin = rotateAnim.interpolate({
+    inputRange: [-1, 0, 1],
+    outputRange: name === 'settings' ? ['-90deg', '0deg', '90deg'] : ['-45deg', '0deg', '45deg'],
+  });
+
+  const pair = ICON_MAP[name] || ICON_MAP.dashboard;
+  const iconColor = focused ? activeColor : inactiveColor;
+  const textColor = focused ? activeColor : (isDark ? theme.colors.textSecondary : inactiveColor);
 
   return (
     <View style={styles.container}>
-      {/* Wide Zomato-Style Animated Pill Container */}
-      <Animated.View
-        style={[
-          styles.pillContainer,
-          {
-            backgroundColor: focused ? pillBg : 'transparent',
-            transform: [{ scale: pillScaleAnim }],
-          },
-        ]}
-      >
-        {/* Living SVG Icon Container */}
-        <View style={styles.iconWrap}>
-          {renderIcon()}
+      <View style={[styles.itemWrap, horizontal && styles.itemWrapRow]}>
+        <Animated.View
+          style={[
+            styles.iconWrap,
+            { transform: [{ translateY: liftAnim }, { scale: scaleAnim }, { rotate: spin }] },
+          ]}
+        >
+          <Ionicons name={focused ? pair.active : pair.inactive} size={horizontal ? 19 : 22} color={iconColor} />
 
-          {/* Badge count */}
           {badgeCount !== undefined && badgeCount > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>
+            <View style={[styles.badge, { backgroundColor: theme.colors.primary }]}>
+              <Text style={[styles.badgeText, { color: theme.colors.textInverse }]}>
                 {badgeCount > 99 ? '99+' : String(badgeCount)}
               </Text>
             </View>
           )}
-        </View>
+        </Animated.View>
 
-        {/* Clear Crisp Text Label */}
-        <Animated.Text
+        <Text
           style={[
             styles.label,
-            {
-              color: textColor,
-              fontWeight: focused ? '700' : '600',
-              opacity: labelOpacityAnim,
-            },
+            horizontal && styles.labelRow,
+            { color: textColor, fontWeight: focused ? '700' : '500' },
           ]}
           numberOfLines={1}
         >
           {label}
-        </Animated.Text>
-      </Animated.View>
+        </Text>
+      </View>
     </View>
   );
 };
@@ -174,42 +143,48 @@ const styles = StyleSheet.create({
     width: '100%',
     flex: 1,
   },
-  pillContainer: {
+  itemWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 5,
-    paddingHorizontal: 6,
-    borderRadius: 22,
-    width: '90%',
+    paddingVertical: 4,
+    width: '100%',
+  },
+  itemWrapRow: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingVertical: 0,
   },
   iconWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: 26,
-    height: 21,
+    width: 24,
+    height: 22,
   },
   label: {
-    fontSize: 11.5,
-    marginTop: 2,
+    fontSize: 11,
+    marginTop: 3,
     textAlign: 'center',
     width: '100%',
     letterSpacing: 0.1,
   },
+  labelRow: {
+    marginTop: 0,
+    width: 'auto',
+    fontSize: 12.5,
+  },
   badge: {
     position: 'absolute',
-    top: -5,
+    top: -4,
     right: -8,
     minWidth: 15,
     height: 15,
     borderRadius: 7.5,
-    backgroundColor: '#EF4444',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,
     zIndex: 10,
   },
   badgeText: {
-    color: '#FFFFFF',
     fontSize: 8.5,
     fontWeight: '800',
     lineHeight: 10,

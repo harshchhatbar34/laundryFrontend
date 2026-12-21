@@ -22,6 +22,7 @@ import {
   DEFAULT_STATE,
   DEFAULT_PINCODE,
   DEFAULT_COORDS,
+  searchPlaces,
 } from '../../services/locationSearch';
 
 type Props = NativeStackScreenProps<ProfileStackParamList, 'AddAddress'>;
@@ -99,6 +100,19 @@ export default function AddAddressScreen({ route, navigation }: Props) {
 
     setLoading(true);
     try {
+      let finalCoords = coords;
+      const isFallback =
+        (Math.abs(coords.latitude - DEFAULT_COORDS.latitude) < 0.0001 &&
+          Math.abs(coords.longitude - DEFAULT_COORDS.longitude) < 0.0001) ||
+        (Math.abs(coords.latitude - 23.0225) < 0.0001 &&
+          Math.abs(coords.longitude - 72.5714) < 0.0001);
+      if (isFallback) {
+        const matches = await searchPlaces(`${form.addressLine1.trim()} ${form.city.trim()} ${form.pincode.trim()}`).catch(() => []);
+        if (matches?.[0]?.latitude && matches?.[0]?.longitude) {
+          finalCoords = { latitude: matches[0].latitude, longitude: matches[0].longitude };
+        }
+      }
+
       const payload = {
         label: form.label,
         addressLine1: form.addressLine1.trim(),
@@ -108,7 +122,7 @@ export default function AddAddressScreen({ route, navigation }: Props) {
         pincode: form.pincode.trim(),
         location: {
           type: 'Point',
-          coordinates: [coords.longitude, coords.latitude],
+          coordinates: [finalCoords.longitude, finalCoords.latitude],
         },
       };
 

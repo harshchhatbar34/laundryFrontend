@@ -12,12 +12,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useDispatch, useSelector } from 'react-redux';
 import * as Haptics from 'expo-haptics';
 import ScreenWrapper from '../../components/ui/ScreenWrapper';
-import Header from '../../components/ui/Header';
+import LocationTopBar from '../../components/ui/LocationTopBar';
 import SearchBar from '../../components/ui/SearchBar';
 import CenteredLoader from '../../components/ui/CenteredLoader';
 import { useTheme } from '../../theme/ThemeContext';
 import { getServices, getMasters } from '../../api/services';
-import { addToCart, updateCartQuantity, removeFromCart } from '../../store/slices/orderSlice';
+import { addToCart, updateCartQuantity, removeFromCart, setTabBarHidden } from '../../store/slices/orderSlice';
 import { showToast } from '../../store/slices/uiSlice';
 import { formatPrice } from '../../utils/helpers';
 import { RootState, AppDispatch } from '../../store';
@@ -274,13 +274,24 @@ export default function PricingScreen({ navigation }: PricingScreenProps) {
     }
   };
 
+  const lastScrollYRef = React.useRef(0);
+  const handleScroll = React.useCallback((e: any) => {
+    const y = e.nativeEvent.contentOffset.y;
+    const diff = y - lastScrollYRef.current;
+    if (y > 40 && diff > 6) {
+      dispatch(setTabBarHidden(true));
+    } else if (y <= 20 || diff < -6) {
+      dispatch(setTabBarHidden(false));
+    }
+    lastScrollYRef.current = y;
+  }, [dispatch]);
+
   if (loading) {
     return (
-      <ScreenWrapper>
-        <Header
-          title="Services & Pricing"
-          rightIcon="notifications-outline"
-          onRightPress={() => navigation.navigate('Notifications')}
+      <ScreenWrapper edges={['top']}>
+        <LocationTopBar
+          onPressLocation={() => navigation.getParent()?.navigate('Home')}
+          onPressNotifications={() => navigation.navigate('Notifications')}
         />
         <CenteredLoader message="Loading pricing..." />
       </ScreenWrapper>
@@ -288,12 +299,10 @@ export default function PricingScreen({ navigation }: PricingScreenProps) {
   }
 
   return (
-    <ScreenWrapper>
-      {/* Top Header */}
-      <Header
-        title="Services & Pricing"
-        rightIcon="notifications-outline"
-        onRightPress={() => navigation.navigate('Notifications')}
+    <ScreenWrapper edges={['top']}>
+      <LocationTopBar
+        onPressLocation={() => navigation.getParent()?.navigate('Home')}
+        onPressNotifications={() => navigation.navigate('Notifications')}
       />
 
       {/* Search Bar Container */}
@@ -327,6 +336,8 @@ export default function PricingScreen({ navigation }: PricingScreenProps) {
         >
           <ScrollView
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             contentContainerStyle={styles.sidebarContent}
             refreshControl={
               <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -410,6 +421,10 @@ export default function PricingScreen({ navigation }: PricingScreenProps) {
         >
           <ScrollView
             showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            onScroll={handleScroll}
+            scrollEventThrottle={16}
             contentContainerStyle={styles.itemsScrollContent}
             refreshControl={
               <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -594,7 +609,7 @@ export default function PricingScreen({ navigation }: PricingScreenProps) {
 const styles = StyleSheet.create({
   searchContainer: {
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   splitBody: {

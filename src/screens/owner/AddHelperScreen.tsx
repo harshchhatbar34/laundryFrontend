@@ -10,6 +10,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { createHelper } from '../../api/owner';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { OwnerSettingsStackParamList } from '../../navigation/OwnerTabs';
+import { isValidEmail, isStrongPassword } from '../../utils/helpers';
 
 type Props = NativeStackScreenProps<OwnerSettingsStackParamList, 'AddHelper'>;
 
@@ -22,6 +23,8 @@ export default function AddHelperScreen({ navigation }: Props) {
 
   const handleSave = async () => {
     if (!form.name.trim() || !form.email.trim() || !form.password) { dispatch(showToast({ type: 'warning', message: 'All fields are required' })); return; }
+    if (!isValidEmail(form.email.trim())) { dispatch(showToast({ type: 'warning', message: 'Please enter a valid email address' })); return; }
+    if (!isStrongPassword(form.password)) { dispatch(showToast({ type: 'warning', message: 'Password must be 8+ chars with upper, lower, digit, and special character' })); return; }
     setLoading(true);
     try { await createHelper(form); navigation.goBack(); }
     catch (e) { dispatch(showToast({ type: 'error', message: 'Failed to create helper' })); }
@@ -32,7 +35,7 @@ export default function AddHelperScreen({ navigation }: Props) {
     <ScreenWrapper edges={[]}>
       <Header title="Add Helper" showBack onBack={() => navigation.goBack()} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           <Input label="Name" value={form.name} onChangeText={(v) => set('name', v)} icon="person-outline" />
           <Input label="Email" value={form.email} onChangeText={(v) => set('email', v)} icon="mail-outline" keyboardType="email-address" autoCapitalize="none" />
           <Input label="Password" value={form.password} onChangeText={(v) => set('password', v)} icon="lock-closed-outline" secureTextEntry />

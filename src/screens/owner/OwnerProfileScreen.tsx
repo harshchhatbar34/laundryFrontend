@@ -140,15 +140,15 @@ export default function OwnerProfileScreen({ navigation }: Props) {
   const canGoBack = navigation.canGoBack();
 
   return (
-    <ScreenWrapper edges={['top']} statusBarStyle="light-content">
-      <ScrollView contentContainerStyle={{ paddingBottom: 100 + insets.bottom }} showsVerticalScrollIndicator={false}>
+    <ScreenWrapper edges={[]} statusBarStyle="light-content">
+      <ScrollView contentContainerStyle={{ paddingBottom: 100 + insets.bottom }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
 
         {/* ── Unified Hero Banner (My Profile Header + Owner Banner) ────── */}
         <LinearGradient
           colors={theme.gradients.ocean as any}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.unifiedHero}
+          style={[styles.unifiedHero, { paddingTop: insets.top + 8 }]}
         >
           {/* Top Title Bar */}
           <View style={styles.topHeaderRow}>

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform, StyleSheet, TouchableWithoutFeedback, Keyboard } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { View, Text, Image, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform, StyleSheet, TouchableWithoutFeedback, Keyboard } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useDispatch } from 'react-redux';
 import ScreenWrapper from '../../components/ui/ScreenWrapper';
@@ -81,23 +80,26 @@ export default function LoginScreen({ navigation }: Props) {
         >
           <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
             <View style={{ flex: 1 }}>
-              <LinearGradient
-                colors={theme.gradients.ocean as any}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.header}
-              >
-                <View style={styles.iconRing}>
-                  <Ionicons name="water-outline" size={42} color="#FFFFFF" />
-                </View>
-
-                <Text style={styles.appTitle}>{APP_NAME}</Text>
-                <Text style={styles.tagline}>
+              <View style={styles.header}>
+                <Image
+                  source={require('../../../assets/washking-logo.png')}
+                  style={styles.logoImg}
+                  resizeMode="contain"
+                />
+                <Text style={[styles.appTitle, { color: theme.colors.textPrimary }]}>
+                  WASH<Text style={{ color: theme.colors.primary }}>KING</Text>
+                </Text>
+                <View style={[styles.titleAccent, { backgroundColor: theme.colors.primary }]} />
+                <Text style={[styles.tagline, { color: theme.colors.textSecondary }]}>
                   Fresh • Clean • Premium Laundry Experience
                 </Text>
-              </LinearGradient>
+              </View>
 
-          <View style={[styles.form, { backgroundColor: theme.colors.surface }]}>
+          <View style={[styles.form, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+            <Text style={[theme.typography.h2, { color: theme.colors.textPrimary, marginBottom: 4 }]}>Welcome back</Text>
+            <Text style={[theme.typography.bodySmall, { color: theme.colors.textSecondary, marginBottom: 20 }]}>
+              Sign in to manage your laundry orders
+            </Text>
             {errors.general && (
               <View style={[styles.errorBanner, { backgroundColor: theme.colors.errorBg, borderRadius: 12 }]}>
                 <Ionicons name="alert-circle-outline" size={16} color={theme.colors.error} />
@@ -167,42 +169,42 @@ export default function LoginScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
   header: {
-    paddingTop: 56,
-    paddingBottom: 48,
+    paddingTop: 28,
+    paddingBottom: 22,
+    paddingHorizontal: 24,
     alignItems: 'center',
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
   },
-  iconRing: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
+  logoImg: {
+    width: 152,
+    height: 172,
   },
   appTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.5,
+    fontFamily: 'Outfit_700Bold',
+    fontSize: 30,
+    letterSpacing: 4,
+    marginTop: 8,
+  },
+  titleAccent: {
+    width: 36,
+    height: 3,
+    borderRadius: 2,
+    marginTop: 6,
+    marginBottom: 4,
   },
   tagline: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.85)',
-    marginTop: 6,
-    letterSpacing: 0.4,
+    marginTop: 4,
+    letterSpacing: 0.3,
   },
   form: {
-    flex: 1,
-    paddingHorizontal: 24,
-    paddingTop: 32,
-    paddingBottom: 32,
-    marginTop: -24,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    marginHorizontal: 16,
+    marginBottom: 24,
+    paddingHorizontal: 20,
+    paddingTop: 24,
+    paddingBottom: 24,
+    borderRadius: 24,
+    borderWidth: 1,
   },
   errorBanner: {
     flexDirection: 'row',

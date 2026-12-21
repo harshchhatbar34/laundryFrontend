@@ -346,18 +346,22 @@ export default function OwnerManagementScreen({ navigation }: Props) {
   return (
     <ScreenWrapper edges={[]}>
       <Header title="Owners" showBack onBack={() => navigation.goBack()} />
-      <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
-        <SearchBar
-          placeholder="Search by name, phone, or shop..."
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          resultCount={filteredOwners.length}
-        />
-      </View>
       <FlatList
         data={filteredOwners}
         renderItem={renderItem}
         keyExtractor={(i) => i._id}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        ListHeaderComponent={
+          <View style={{ paddingBottom: 12 }}>
+            <SearchBar
+              placeholder="Search by name, phone, or shop..."
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              resultCount={filteredOwners.length}
+            />
+          </View>
+        }
         contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.colors.primary]} />

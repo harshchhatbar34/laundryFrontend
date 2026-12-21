@@ -239,6 +239,8 @@ export default function CustomerManagementScreen({ navigation }: any) {
         data={customers}
         renderItem={renderItem}
         keyExtractor={(i) => i._id}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         refreshControl={<RefreshControl refreshing={loading} onRefresh={fetchCustomers} colors={[theme.colors.primary]} />}
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         ListEmptyComponent={

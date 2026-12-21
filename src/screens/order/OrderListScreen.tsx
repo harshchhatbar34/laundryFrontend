@@ -1,8 +1,11 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, FlatList, RefreshControl, StyleSheet } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useDispatch } from 'react-redux';
+import { setTabBarHidden } from '../../store/slices/orderSlice';
 import ScreenWrapper from '../../components/ui/ScreenWrapper';
-import Header from '../../components/ui/Header';
+import LocationTopBar from '../../components/ui/LocationTopBar';
+import CenteredLoader from '../../components/ui/CenteredLoader';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Chip from '../../components/ui/Chip';
@@ -25,11 +28,25 @@ const FILTERS = [
 
 export default function OrderListScreen({ navigation }: Props) {
   const { theme } = useTheme();
+  const dispatch = useDispatch();
+  const lastScrollYRef = useRef(0);
   const [orders, setOrders] = useState<any[]>([]);
+
+  const handleScroll = useCallback((e: any) => {
+    const y = e.nativeEvent.contentOffset.y;
+    const diff = y - lastScrollYRef.current;
+    if (y > 40 && diff > 6) {
+      dispatch(setTabBarHidden(true));
+    } else if (y <= 20 || diff < -6) {
+      dispatch(setTabBarHidden(false));
+    }
+    lastScrollYRef.current = y;
+  }, [dispatch]);
   const ordersRef = useRef(orders);
   ordersRef.current = orders;
   const [filter, setFilter] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
 
   const fetchOrders = useCallback(async (silent = false) => {
     try {
@@ -37,6 +54,7 @@ export default function OrderListScreen({ navigation }: Props) {
       const res = await getOrders(params, silent ? { hideLoader: true } : undefined);
       if (res?.data) setOrders(Array.isArray(res.data) ? res.data : res.data.orders || []);
     } catch (e) { console.log(e); }
+    finally { setInitialLoading(false); }
   }, [filter]);
 
   useFocusEffect(
@@ -76,21 +94,43 @@ export default function OrderListScreen({ navigation }: Props) {
     </FadeSlideIn>
   );
 
+  if (initialLoading && orders.length === 0) {
+    return (
+      <ScreenWrapper edges={['top']}>
+        <LocationTopBar
+          onPressLocation={() => navigation.getParent()?.navigate('Home')}
+          onPressNotifications={() => (navigation.getParent() as any)?.navigate('Home', { screen: 'Notifications' })}
+        />
+        <CenteredLoader message="Loading orders..." />
+      </ScreenWrapper>
+    );
+  }
+
   return (
-    <ScreenWrapper edges={[]}>
-      <Header 
-        title="My Orders" 
-        showBack={navigation.canGoBack()} 
-        onBack={() => navigation.goBack()} 
-      />
-      <View style={styles.filterRow}>
-        {FILTERS.map((f) => (
-          <Chip key={f.value} label={f.label} selected={filter === f.value}
-            onPress={() => setFilter(f.value)} style={{ marginRight: 8 }} />
-        ))}
-      </View>
-      <FlatList data={orders} renderItem={renderOrder} keyExtractor={(item) => item._id}
-        contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+    <ScreenWrapper edges={['top']}>
+      <FlatList
+        data={orders}
+        renderItem={renderOrder}
+        keyExtractor={(item) => item._id}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 100 }}
+        ListHeaderComponent={
+          <View>
+            <View style={{ marginHorizontal: -16 }}>
+              <LocationTopBar
+                onPressLocation={() => navigation.getParent()?.navigate('Home')}
+                onPressNotifications={() => (navigation.getParent() as any)?.navigate('Home', { screen: 'Notifications' })}
+              />
+            </View>
+            <View style={[styles.filterRow, { paddingHorizontal: 0 }]}>
+              {FILTERS.map((f) => (
+                <Chip key={f.value} label={f.label} selected={filter === f.value}
+                  onPress={() => setFilter(f.value)} style={{ marginRight: 8 }} />
+              ))}
+            </View>
+          </View>
+        }
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.colors.primary]} />}
         ListEmptyComponent={<EmptyState icon="receipt-outline" title="No orders yet" description="Place your first order to see it here" />}
       />

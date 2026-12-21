@@ -15,6 +15,8 @@ export interface OrderState {
   cart: CartItem[];
   orders: any[];
   currentOrder: any | null;
+  selectedBranch: any | null;
+  tabBarHidden: boolean;
   loading: boolean;
 }
 
@@ -22,6 +24,8 @@ const initialState: OrderState = {
   cart: [],
   orders: [],
   currentOrder: null,
+  selectedBranch: null,
+  tabBarHidden: false,
   loading: false,
 };
 
@@ -56,6 +60,12 @@ const orderSlice = createSlice({
     setOrdersLoading(state, action: PayloadAction<boolean>) {
       state.loading = action.payload;
     },
+    setSelectedBranch(state, action: PayloadAction<any>) {
+      state.selectedBranch = action.payload;
+    },
+    setTabBarHidden(state, action: PayloadAction<boolean>) {
+      state.tabBarHidden = action.payload;
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -79,6 +89,8 @@ export const {
   setOrders,
   setCurrentOrder,
   setOrdersLoading,
+  setSelectedBranch,
+  setTabBarHidden,
 } = orderSlice.actions;
 
 export default orderSlice.reducer;

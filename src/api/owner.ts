@@ -181,6 +181,15 @@ export const updateOwnerProfile = async (data: {
   referralOrderCommissionPercent?: number;
   deliveryEnabled?: boolean;
   deliveryRanges?: DeliveryRange[];
+  supportSettings?: {
+    phone?: string;
+    whatsapp?: string;
+    email?: string;
+    faqs?: string;
+    aboutUs?: string;
+    termsAndConditions?: string;
+    privacyPolicy?: string;
+  };
 }): Promise<any> => {
   try {
     const response = await api.patch(OWNER_PROFILE, data);

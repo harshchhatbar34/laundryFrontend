@@ -1,6 +1,6 @@
 // FreshWash — App Constants
 
-export const APP_NAME = 'LaundroFlow';
+export const APP_NAME = 'WashKing';
 
 export const TENANT_CODE = 'FHR6G6PY';
 
@@ -65,12 +65,18 @@ export const PAYMENT_METHOD_LABELS = {
 } as const;
 
 export const PICKUP_SLOTS = [
-  { label: '8am - 10am', value: '08:00-10:00' },
-  { label: '10am - 12pm', value: '10:00-12:00' },
-  { label: '12pm - 2pm', value: '12:00-14:00' },
-  { label: '2pm - 4pm', value: '14:00-16:00' },
-  { label: '4pm - 6pm', value: '16:00-18:00' },
-  { label: '6pm - 8pm', value: '18:00-20:00' },
+  { label: '8am - 9am', value: '08:00-09:00', startHour: 8 },
+  { label: '9am - 10am', value: '09:00-10:00', startHour: 9 },
+  { label: '10am - 11am', value: '10:00-11:00', startHour: 10 },
+  { label: '11am - 12pm', value: '11:00-12:00', startHour: 11 },
+  { label: '12pm - 1pm', value: '12:00-13:00', startHour: 12 },
+  { label: '1pm - 2pm', value: '13:00-14:00', startHour: 13 },
+  { label: '2pm - 3pm', value: '14:00-15:00', startHour: 14 },
+  { label: '3pm - 4pm', value: '15:00-16:00', startHour: 15 },
+  { label: '4pm - 5pm', value: '16:00-17:00', startHour: 16 },
+  { label: '5pm - 6pm', value: '17:00-18:00', startHour: 17 },
+  { label: '6pm - 7pm', value: '18:00-19:00', startHour: 18 },
+  { label: '7pm - 8pm', value: '19:00-20:00', startHour: 19 },
 ] as const;
 
 export const SERVICE_ICONS: Record<string, string> = {

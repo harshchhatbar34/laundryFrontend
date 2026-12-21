@@ -5,6 +5,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getTabScreenOptions } from './navigationRef';
 import { LivingTabBarItem } from '../components/ui/LivingTabBarItem';
+import FloatingPillTabBar from '../components/ui/FloatingPillTabBar';
 
 import HelperDashboardScreen from '../screens/helper/HelperDashboardScreen';
 import HelperOrderDetailScreen from '../screens/helper/HelperOrderDetailScreen';
@@ -33,6 +34,7 @@ function HelperTabNavigator() {
     <Tab.Navigator
       id="HelperTabs"
       backBehavior="history"
+      tabBar={(props) => <FloatingPillTabBar {...props} />}
       screenOptions={getTabScreenOptions(theme.colors.tabBar, theme.colors.border, insets.bottom)}
     >
       <Tab.Screen

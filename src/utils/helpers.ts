@@ -194,3 +194,39 @@ export const getDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: nu
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 };
+
+/**
+ * Category-based service icon & color treatment (Ocean Graphite / Ocean Breeze).
+ */
+export const getServiceVisual = (name: string, isDark = false) => {
+  const n = (name || '').toLowerCase();
+  const cyanBg = isDark ? '#143D43' : 'rgba(6, 182, 212, 0.12)';
+  const cyanColor = isDark ? '#22D3EE' : '#06B6D4';
+  const skyBg = isDark ? '#173B4D' : 'rgba(56, 189, 248, 0.12)';
+  const skyColor = '#38BDF8';
+  const mintBg = isDark ? '#254238' : 'rgba(167, 243, 208, 0.25)';
+  const mintColor = isDark ? '#A7F3D0' : '#16A34A';
+
+  if (n.includes('dry')) {
+    return { icon: 'shirt' as const, color: skyColor, bg: skyBg };
+  }
+  if (n.includes('stain') || n.includes('spot')) {
+    return { icon: 'sparkles' as const, color: mintColor, bg: mintBg };
+  }
+  if (n.includes('shoe')) {
+    return { icon: 'footsteps' as const, color: cyanColor, bg: cyanBg };
+  }
+  if (n.includes('steam') || n.includes('iron') || n.includes('press')) {
+    if (n.includes('wash')) {
+      return { icon: 'flash' as const, color: mintColor, bg: mintBg };
+    }
+    return { icon: 'flame' as const, color: skyColor, bg: skyBg };
+  }
+  if (n.includes('fold')) {
+    return { icon: 'layers' as const, color: cyanColor, bg: cyanBg };
+  }
+  if (n.includes('sofa') || n.includes('couch') || n.includes('carpet') || n.includes('bed')) {
+    return { icon: 'bed' as const, color: mintColor, bg: mintBg };
+  }
+  return { icon: 'water' as const, color: cyanColor, bg: cyanBg };
+};

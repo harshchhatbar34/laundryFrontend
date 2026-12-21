@@ -17,11 +17,11 @@ import { useSelector, useDispatch } from 'react-redux';
 import * as Location from 'expo-location';
 import { showToast } from '../../store/slices/uiSlice';
 import ScreenWrapper from '../../components/ui/ScreenWrapper';
-import Header from '../../components/ui/Header';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Chip from '../../components/ui/Chip';
 import Divider from '../../components/ui/Divider';
+import CenteredLoader from '../../components/ui/CenteredLoader';
 import { useTheme } from '../../theme/ThemeContext';
 import { removeFromCart, updateCartQuantity, clearCart } from '../../store/slices/orderSlice';
 import { createOrder } from '../../api/orders';
@@ -42,8 +42,22 @@ export default function CartScreen({ route, navigation }: Props) {
   const { theme } = useTheme();
   const dispatch = useDispatch<AppDispatch>();
   const cart = useSelector((s: RootState) => s.orders.cart);
+  const reduxSelectedBranch = useSelector((s: RootState) => s.orders.selectedBranch);
   
-  const [selectedSlot, setSelectedSlot] = useState<string>(PICKUP_SLOTS[0].value);
+  const currentHour = new Date().getHours();
+  const hasTodaySlots = PICKUP_SLOTS.some((s) => s.startHour > currentHour);
+  const [pickupDay, setPickupDay] = useState<'today' | 'tomorrow'>(hasTodaySlots ? 'today' : 'tomorrow');
+  const availableSlots = useMemo(
+    () => (pickupDay === 'today' ? PICKUP_SLOTS.filter((s) => s.startHour > currentHour) : PICKUP_SLOTS),
+    [pickupDay, currentHour]
+  );
+  const [selectedSlot, setSelectedSlot] = useState<string>(availableSlots[0]?.value || PICKUP_SLOTS[0].value);
+
+  useEffect(() => {
+    if (!availableSlots.some((s) => s.value === selectedSlot)) {
+      setSelectedSlot(availableSlots[0]?.value || '');
+    }
+  }, [availableSlots, selectedSlot]);
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
   const [appliedDiscount, setAppliedDiscount] = useState<number>(0);
@@ -54,23 +68,28 @@ export default function CartScreen({ route, navigation }: Props) {
   const [addressId, setAddressId] = useState<string | null>(null);
   const [selectedAddress, setSelectedAddress] = useState<any>(null);
   const [resolvedBranch, setResolvedBranch] = useState<any>(null);
+  const activeBranch = reduxSelectedBranch || resolvedBranch;
   const [tenantInfo, setTenantInfo] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(cart.length > 0);
   const [walletBalance, setWalletBalance] = useState<number>(0);
   const [useWallet, setUseWallet] = useState<boolean>(false);
+  const [orderNote, setOrderNote] = useState<string>('');
+  const [noteVisible, setNoteVisible] = useState<boolean>(false);
 
   const subtotal = calculateCartTotal(cart);
   const deliveryEval = useMemo(
-    () => evaluateDeliveryCharge(resolvedBranch, selectedAddress, subtotal, tenantInfo),
-    [resolvedBranch, selectedAddress, subtotal, tenantInfo]
+    () => evaluateDeliveryCharge(activeBranch, selectedAddress, subtotal, tenantInfo),
+    [activeBranch, selectedAddress, subtotal, tenantInfo]
   );
   const deliveryFee = deliveryEval.deliveryFee;
   const afterCouponSubtotal = Math.max(0, subtotal - appliedDiscount + deliveryFee);
   const appliedWalletDiscount = useWallet ? Math.min(walletBalance, afterCouponSubtotal) : 0;
   const total = Math.max(0, afterCouponSubtotal - appliedWalletDiscount);
 
-  // Resolve nearest branch on mount (non-blocking with 3s timeout)
+  // Resolve nearest branch, addresses & wallet on mount
   useEffect(() => {
+    let active = true;
     const resolveNearestBranch = async () => {
       try {
         let lat = DEFAULT_COORDS.latitude;
@@ -89,26 +108,18 @@ export default function CartScreen({ route, navigation }: Props) {
           }
         }
         const res = await getNearestBranch(lat, lng, undefined, { hideLoader: true }).catch(() => null);
-        if (res?.data?.branch) {
-          setResolvedBranch(res.data.branch);
-        }
-        if (res?.data?.tenant) {
-          setTenantInfo(res.data.tenant);
-        }
+        if (active && res?.data?.branch) setResolvedBranch(res.data.branch);
+        if (active && res?.data?.tenant) setTenantInfo(res.data.tenant);
       } catch (err) {
         console.log('Error resolving branch:', err);
       }
     };
-    resolveNearestBranch();
-  }, []);
 
-  // Fetch addresses on mount and auto-select default or first address
-  useEffect(() => {
     const loadAddresses = async () => {
       try {
         const res = await getAddresses({ hideLoader: true });
         const list = Array.isArray(res.data) ? res.data : res.data?.addresses || [];
-        if (list.length > 0) {
+        if (active && list.length > 0) {
           const def = list.find((a: any) => a.isDefault) || list[0];
           setSelectedAddress(def);
           setAddressId(def._id);
@@ -117,18 +128,18 @@ export default function CartScreen({ route, navigation }: Props) {
         console.log('Error loading addresses in cart:', err);
       }
     };
-    loadAddresses();
-  }, []);
 
-  // Fetch wallet balance
-  useEffect(() => {
-    getWallet()
-      .then((res) => {
-        if (res?.data?.walletBalance) {
-          setWalletBalance(res.data.walletBalance);
-        }
-      })
-      .catch(() => {});
+    const loadWallet = () =>
+      getWallet()
+        .then((res) => {
+          if (active && res?.data?.walletBalance) setWalletBalance(res.data.walletBalance);
+        })
+        .catch(() => {});
+
+    Promise.all([resolveNearestBranch(), loadAddresses(), loadWallet()]).finally(() => {
+      if (active) setInitialLoading(false);
+    });
+    return () => { active = false; };
   }, []);
 
   // Update selected address when passed back from AddressListScreen
@@ -192,7 +203,7 @@ export default function CartScreen({ route, navigation }: Props) {
       dispatch(showToast({ type: 'warning', message: 'Add items before placing order' }));
       return;
     }
-    if (!resolvedBranch) {
+    if (!activeBranch) {
       dispatch(showToast({ type: 'error', message: 'No laundry branch found near your location. Cannot place order.' }));
       return;
     }
@@ -204,6 +215,10 @@ export default function CartScreen({ route, navigation }: Props) {
       dispatch(showToast({ type: 'error', message: deliveryEval.reason || 'Address is outside delivery range' }));
       return;
     }
+    if (!selectedSlot) {
+      dispatch(showToast({ type: 'warning', message: 'Please select a pickup slot' }));
+      return;
+    }
     setLoading(true);
     try {
       const items = cart.map((c) => ({
@@ -212,13 +227,17 @@ export default function CartScreen({ route, navigation }: Props) {
         service: c.service,
         quantity: c.quantity,
       }));
+      const pickupDateObj = new Date();
+      if (pickupDay === 'tomorrow') pickupDateObj.setDate(pickupDateObj.getDate() + 1);
+      const pickupDate = `${pickupDateObj.getFullYear()}-${String(pickupDateObj.getMonth() + 1).padStart(2, '0')}-${String(pickupDateObj.getDate()).padStart(2, '0')}`;
       const data = {
-        branchId: resolvedBranch._id,
+        branchId: activeBranch._id,
         addressId: addressId,
-        scheduledPickup: { date: new Date().toISOString().split('T')[0], slot: selectedSlot },
+        scheduledPickup: { date: pickupDate, slot: selectedSlot },
         items,
         paymentMethod: 'cash', // Default to cash, payment will be handled at the time of delivery
         useWallet: useWallet && appliedWalletDiscount > 0,
+        ...(orderNote.trim() ? { notes: orderNote.trim() } : {}),
         ...(appliedCoupon?.code ? { couponCode: appliedCoupon.code } : {}),
       };
       await createOrder(data);
@@ -231,50 +250,168 @@ export default function CartScreen({ route, navigation }: Props) {
     }
   };
 
-  const renderCartItem = ({ item, index }: { item: any; index: number }) => (
-    <Card style={{ marginBottom: 10 }} padding="medium" variant="outlined">
-      <View style={styles.cartRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>{item.itemName || 'Item'}</Text>
-          <Text style={[theme.typography.caption, { color: theme.colors.textSecondary }]}>
-            {item.materialName ? `${item.materialName} · ` : ''}{item.serviceName}
-          </Text>
-        </View>
-        <View style={styles.stepper}>
-          <TouchableOpacity onPress={() => item.quantity <= 1 ? dispatch(removeFromCart(index)) : dispatch(updateCartQuantity({ index, quantity: item.quantity - 1 }))}
-            style={[styles.stepBtn, { backgroundColor: theme.colors.surfaceVariant }]}>
-            <Ionicons name="remove" size={16} color={theme.colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={[theme.typography.label, styles.qtyText, { color: theme.colors.textPrimary }]}>{item.quantity}</Text>
-          <TouchableOpacity onPress={() => dispatch(updateCartQuantity({ index, quantity: item.quantity + 1 }))}
-            style={[styles.stepBtn, { backgroundColor: theme.colors.primary }]}>
-            <Ionicons name="add" size={16} color="#FFF" />
-          </TouchableOpacity>
-        </View>
-        <Text style={[theme.typography.priceSmall, { color: theme.colors.primary, marginLeft: 12, minWidth: 60, textAlign: 'right' }]}>
-          {formatPrice(item.price * item.quantity)}
-        </Text>
-        <TouchableOpacity 
-          onPress={() => dispatch(removeFromCart(index))} 
-          style={styles.deleteBtn}
+  return (
+    <ScreenWrapper edges={['top']}>
+      {/* Compact Zomato-style top bar */}
+      <View style={[styles.zHeader, { backgroundColor: theme.colors.background, borderBottomColor: theme.colors.divider }]}>
+        <TouchableOpacity
+          onPress={() => (navigation.canGoBack() ? navigation.goBack() : (navigation as any).navigate('Home'))}
+          style={[styles.zBackBtn, { backgroundColor: theme.colors.surfaceVariant }]}
           hitSlop={theme.hitSlop}
         >
-          <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
+          <Ionicons name="arrow-back" size={20} color={theme.colors.textPrimary} />
         </TouchableOpacity>
+        <View style={{ flex: 1, marginLeft: 12 }}>
+          <Text style={[theme.typography.label, { color: theme.colors.textPrimary, fontSize: 15 }]} numberOfLines={1}>
+            {activeBranch?.name || 'Your Laundry Cart'}
+          </Text>
+          <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 1 }]} numberOfLines={1}>
+            {selectedAddress ? `Pickup & Delivery to ${selectedAddress.label} · ${selectedAddress.city}` : `${cart.length} items in cart`}
+          </Text>
+        </View>
       </View>
-    </Card>
-  );
 
-  return (
-    <ScreenWrapper edges={[]}>
-      <Header title="My Cart" showBack onBack={() => navigation.goBack()} subtitle={`${cart.length} items`} />
-      <FlatList data={cart} renderItem={renderCartItem} keyExtractor={(_, i) => String(i)}
-        contentContainerStyle={{ padding: 16, paddingBottom: 200 }} showsVerticalScrollIndicator={false}
-        ListFooterComponent={() => cart.length > 0 ? (
-          <View>
-            <Text style={[theme.typography.h4, { color: theme.colors.textPrimary, marginTop: 12, marginBottom: 8 }]}>Pickup Slot</Text>
-            <View style={styles.chipWrap}>
-              {PICKUP_SLOTS.map((s) => (
+      {appliedDiscount + appliedWalletDiscount > 0 ? (
+        <View style={[styles.savingsBanner, { backgroundColor: theme.colors.primaryBg }]}>
+          <Text style={[styles.savingsText, { color: theme.colors.tabBarActive }]}>
+            🥳 You saved {formatPrice(appliedDiscount + appliedWalletDiscount)} on this order
+          </Text>
+        </View>
+      ) : null}
+
+      {cart.length === 0 ? (
+        <View style={styles.empty}>
+          <Text style={{ fontSize: 64 }}>🧺</Text>
+          <Text style={[theme.typography.h3, { color: theme.colors.textPrimary, marginTop: 16 }]}>Cart is empty</Text>
+          <Text style={[theme.typography.body, { color: theme.colors.textSecondary, marginTop: 8 }]}>Browse services to add items</Text>
+        </View>
+      ) : initialLoading ? (
+        <CenteredLoader message="Loading cart..." />
+      ) : (
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingBottom: 170 }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+         keyboardDismissMode="on-drag">
+          {/* 1. ONE Grouped Cart Items Card (+ Add more items | Add a note) */}
+          <Card padding="medium" style={{ marginBottom: 16, borderRadius: 20 }}>
+            {cart.map((item: any, index: number) => (
+              <View
+                key={`${item.item}-${item.service}-${index}`}
+                style={[
+                  styles.groupedItemRow,
+                  index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.divider, paddingTop: 12, marginTop: 12 },
+                ]}
+              >
+                <View style={{ flex: 1, marginRight: 10 }}>
+                  <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]} numberOfLines={2}>
+                    {item.itemName || 'Item'}
+                  </Text>
+                  <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}>
+                    {item.materialName ? `${item.materialName} · ` : ''}{item.serviceName}
+                  </Text>
+                </View>
+
+                <View style={{ alignItems: 'flex-end' }}>
+                  <View
+                    style={[
+                      styles.zStepper,
+                      {
+                        backgroundColor: theme.colors.primaryBg,
+                        borderColor: theme.colors.primary,
+                      },
+                    ]}
+                  >
+                    <TouchableOpacity
+                      onPress={() => item.quantity <= 1 ? dispatch(removeFromCart(index)) : dispatch(updateCartQuantity({ index, quantity: item.quantity - 1 }))}
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 2 }}
+                      style={styles.zStepHit}
+                    >
+                      <Ionicons name="remove" size={13} color={theme.colors.primary} />
+                    </TouchableOpacity>
+                    <Text style={[styles.zQtyText, { color: theme.colors.primary }]}>{item.quantity}</Text>
+                    <TouchableOpacity
+                      onPress={() => dispatch(updateCartQuantity({ index, quantity: item.quantity + 1 }))}
+                      hitSlop={{ top: 6, bottom: 6, left: 2, right: 6 }}
+                      style={styles.zStepHit}
+                    >
+                      <Ionicons name="add" size={13} color={theme.colors.primary} />
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={[theme.typography.labelSmall, { color: theme.colors.textPrimary, marginTop: 4, fontWeight: '700' }]}>
+                    {formatPrice(item.price * item.quantity)}
+                  </Text>
+                </View>
+              </View>
+            ))}
+
+            {/* Bottom action row inside items card: + Add more items | Add a note */}
+            <View style={[styles.cardActionsRow, { borderTopColor: theme.colors.divider }]}>
+              <TouchableOpacity
+                onPress={() => (navigation.canGoBack() ? navigation.goBack() : (navigation as any).navigate('Home'))}
+                activeOpacity={0.75}
+                style={[styles.cardActionPill, { backgroundColor: theme.colors.surfaceVariant, borderColor: theme.colors.border }]}
+              >
+                <Ionicons name="add" size={16} color={theme.colors.primary} />
+                <Text style={[styles.cardActionText, { color: theme.colors.primary }]}>Add more items</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setNoteVisible((v) => !v)}
+                activeOpacity={0.75}
+                style={[styles.cardActionPill, { backgroundColor: theme.colors.surfaceVariant, borderColor: theme.colors.border }]}
+              >
+                <Ionicons name="document-text-outline" size={15} color={theme.colors.textSecondary} />
+                <Text style={[styles.cardActionText, { color: theme.colors.textSecondary }]}>
+                  {orderNote ? 'Edit note' : 'Add a note'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {noteVisible ? (
+              <TextInput
+                style={[styles.noteInput, { backgroundColor: theme.colors.inputBg, borderColor: theme.colors.border, color: theme.colors.textPrimary }]}
+                placeholder="Add instructions (e.g., gentle wash, ring bell)..."
+                placeholderTextColor={theme.colors.textMuted}
+                value={orderNote}
+                onChangeText={setOrderNote}
+                multiline
+              />
+            ) : null}
+          </Card>
+
+          {/* 3. Pickup Slot */}
+          <View style={styles.pickupHeaderRow}>
+            <Text style={[theme.typography.h4, { color: theme.colors.textPrimary }]}>Pickup Slot</Text>
+            <View style={[styles.daySegmented, { backgroundColor: theme.colors.surfaceVariant, borderColor: theme.colors.border }]}>
+              {(['today', 'tomorrow'] as const).map((day) => {
+                const active = pickupDay === day;
+                return (
+                  <TouchableOpacity
+                    key={day}
+                    onPress={() => setPickupDay(day)}
+                    activeOpacity={0.8}
+                    style={[
+                      styles.daySegmentBtn,
+                      active && { backgroundColor: theme.colors.surface, borderColor: theme.colors.primary, borderWidth: 1 },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.daySegmentText,
+                        { color: active ? theme.colors.primary : theme.colors.textSecondary },
+                      ]}
+                    >
+                      {day === 'today' ? 'Today' : 'Tomorrow'}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+          {availableSlots.length > 0 ? (
+            <View style={[styles.chipWrap, { marginBottom: 8 }]}>
+              {availableSlots.map((s) => (
                 <Chip
                   key={s.value}
                   label={s.label}
@@ -284,212 +421,201 @@ export default function CartScreen({ route, navigation }: Props) {
                 />
               ))}
             </View>
-            
-            <Text style={[theme.typography.h4, { color: theme.colors.textPrimary, marginTop: 16, marginBottom: 8 }]}>Processing Branch</Text>
-            <Card padding="medium" variant="outlined" style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-              <Ionicons name="storefront-outline" size={20} color={theme.colors.primary} />
-              <View style={{ marginLeft: 10, flex: 1 }}>
-                <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>
-                  {resolvedBranch ? resolvedBranch.name : 'Resolving nearest branch...'}
-                </Text>
-                <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}>
-                  {resolvedBranch ? `${resolvedBranch.addressLine}, ${resolvedBranch.city}` : 'Finding nearest shop...'}
-                </Text>
-              </View>
-              {resolvedBranch?.isLive && (
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.success }} />
-              )}
-            </Card>
+          ) : (
+            <Text style={[theme.typography.bodySmall, { color: theme.colors.textSecondary, marginBottom: 12 }]}>
+              No pickup slots left for today. Please select Tomorrow.
+            </Text>
+          )}
 
-            <Text style={[theme.typography.h4, { color: theme.colors.textPrimary, marginTop: 8, marginBottom: 8 }]}>Delivery Address</Text>
-            {selectedAddress ? (
-              <Card padding="medium" variant="outlined" style={{ marginBottom: 16 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Ionicons name="location" size={22} color={theme.colors.primary} />
-                  <View style={{ marginLeft: 10, flex: 1 }}>
-                    <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>
-                      {selectedAddress.label}
-                    </Text>
-                    <Text style={[theme.typography.bodySmall, { color: theme.colors.textSecondary, marginTop: 2 }]}>
-                      {selectedAddress.addressLine1}{selectedAddress.addressLine2 ? `, ${selectedAddress.addressLine2}` : ''}
-                      {`\n`}{selectedAddress.city}, {selectedAddress.state} - {selectedAddress.pincode}
-                    </Text>
-                  </View>
-                  <TouchableOpacity 
-                    onPress={() => (navigation as any).navigate('Profile', { screen: 'AddressList', params: { isSelecting: true } })}
-                    style={[styles.changeBtn, { backgroundColor: theme.colors.surfaceVariant }]}
-                  >
-                    <Text style={[theme.typography.labelSmall, { color: theme.colors.primary }]}>Change</Text>
-                  </TouchableOpacity>
-                </View>
-              </Card>
-            ) : (
-              <TouchableOpacity 
-                onPress={() => (navigation as any).navigate('Profile', { screen: 'AddressList', params: { isSelecting: true } })} 
-                style={[styles.addressBtn, { borderColor: theme.colors.border, marginBottom: 16 }]}
-              >
-                <Ionicons name="location-outline" size={20} color={theme.colors.primary} />
-                <Text style={[theme.typography.body, { color: theme.colors.primary, marginLeft: 8 }]}>Select Delivery Address</Text>
-                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} style={{ marginLeft: 'auto' }} />
-              </TouchableOpacity>
-            )}
-
-            {/* Offers & Coupons */}
-            <Text style={[theme.typography.h4, { color: theme.colors.textPrimary, marginTop: 8, marginBottom: 8 }]}>Offers & Coupons</Text>
-            {appliedCoupon ? (
-              <Card padding="medium" variant="outlined" style={{ marginBottom: 16, backgroundColor: '#ECFDF5', borderColor: '#10B981' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
-                    <Ionicons name="pricetag" size={20} color="#059669" />
-                    <View style={{ marginLeft: 10, flex: 1 }}>
-                      <Text style={[theme.typography.label, { color: '#065F46', fontWeight: '700' }]}>
-                        {appliedCoupon.code} Applied
-                      </Text>
-                      <Text style={[theme.typography.caption, { color: '#047857', marginTop: 2 }]}>
-                        You saved ₹{appliedDiscount} with this coupon!
-                      </Text>
-                    </View>
-                  </View>
-                  <TouchableOpacity onPress={handleRemoveCoupon} style={styles.removeCouponBtn}>
-                    <Text style={[theme.typography.labelSmall, { color: theme.colors.error, fontWeight: '700' }]}>REMOVE</Text>
-                  </TouchableOpacity>
-                </View>
-              </Card>
-            ) : (
-              <Card padding="medium" variant="outlined" style={{ marginBottom: 16 }}>
-                <View style={styles.couponInputRow}>
-                  <TextInput
-                    style={[styles.couponInput, { borderColor: theme.colors.border, color: theme.colors.textPrimary, backgroundColor: theme.colors.surfaceVariant }]}
-                    placeholder="ENTER COUPON CODE"
-                    placeholderTextColor={theme.colors.textMuted}
-                    value={couponInput}
-                    onChangeText={setCouponInput}
-                    autoCapitalize="characters"
-                  />
-                  <TouchableOpacity
-                    onPress={() => handleApplyCoupon()}
-                    disabled={validatingCoupon || !couponInput.trim()}
-                    style={[
-                      styles.couponApplyBtn,
-                      { backgroundColor: theme.colors.primary, opacity: validatingCoupon || !couponInput.trim() ? 0.6 : 1 }
-                    ]}
-                  >
-                    {validatingCoupon ? (
-                      <ActivityIndicator size="small" color="#FFF" />
-                    ) : (
-                      <Text style={[theme.typography.labelSmall, { color: '#FFF', fontWeight: '700' }]}>APPLY</Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
-                <TouchableOpacity onPress={openOffersDrawer} style={styles.viewOffersBtn}>
-                  <Ionicons name="gift-outline" size={16} color={theme.colors.primary} />
-                  <Text style={[theme.typography.labelSmall, { color: theme.colors.primary, marginLeft: 6, fontWeight: '600' }]}>
-                    View Available Offers
+          {/* 4. Delivery Address */}
+          <Text style={[theme.typography.h4, { color: theme.colors.textPrimary, marginTop: 8, marginBottom: 8 }]}>Delivery Address</Text>
+          {selectedAddress ? (
+            <Card padding="medium" style={{ marginBottom: 16, borderRadius: 18 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="location" size={22} color={theme.colors.primary} />
+                <View style={{ marginLeft: 10, flex: 1 }}>
+                  <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>
+                    {selectedAddress.label}
                   </Text>
-                  <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} style={{ marginLeft: 'auto' }} />
-                </TouchableOpacity>
-              </Card>
-            )}
-
-            {Boolean(walletBalance > 0) ? (
-              <Card padding="medium" variant="outlined" style={{ marginBottom: 16, backgroundColor: useWallet ? (theme.colors.primaryBg || '#EEF2FF') : theme.colors.surface }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
-                    <Ionicons name="wallet-outline" size={22} color={theme.colors.primary} />
-                    <View style={{ marginLeft: 10, flex: 1 }}>
-                      <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>
-                        Use Wallet Balance
-                      </Text>
-                      <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}>
-                        Available: ₹{walletBalance} · Saves ₹{Math.min(walletBalance, afterCouponSubtotal)}
-                      </Text>
-                    </View>
-                  </View>
-                  <Switch
-                    value={useWallet}
-                    onValueChange={setUseWallet}
-                    trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
-                    thumbColor="#FFFFFF"
-                  />
+                  <Text style={[theme.typography.bodySmall, { color: theme.colors.textSecondary, marginTop: 2 }]}>
+                    {selectedAddress.addressLine1}{selectedAddress.addressLine2 ? `, ${selectedAddress.addressLine2}` : ''}
+                    {`\n`}{selectedAddress.city}, {selectedAddress.state} - {selectedAddress.pincode}
+                  </Text>
                 </View>
-              </Card>
-            ) : null}
+                <TouchableOpacity
+                  onPress={() => (navigation as any).navigate('Profile', { screen: 'AddressList', params: { isSelecting: true } })}
+                  style={[styles.changeBtn, { backgroundColor: theme.colors.surfaceVariant }]}
+                >
+                  <Text style={[theme.typography.labelSmall, { color: theme.colors.primary }]}>Change</Text>
+                </TouchableOpacity>
+              </View>
+            </Card>
+          ) : (
+            <TouchableOpacity
+              onPress={() => (navigation as any).navigate('Profile', { screen: 'AddressList', params: { isSelecting: true } })}
+              style={[styles.addressBtn, { borderColor: theme.colors.border, marginBottom: 16 }]}
+            >
+              <Ionicons name="location-outline" size={20} color={theme.colors.primary} />
+              <Text style={[theme.typography.body, { color: theme.colors.primary, marginLeft: 8 }]}>Select Delivery Address</Text>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} style={{ marginLeft: 'auto' }} />
+            </TouchableOpacity>
+          )}
 
-            <Divider />
+          {/* 4. Special Offers / Coupon Card */}
+          {appliedCoupon ? (
+            <Card padding="medium" style={{ marginBottom: 16, borderRadius: 18, borderColor: theme.colors.success, borderWidth: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
+                  <View style={[styles.offerCircleIcon, { backgroundColor: theme.colors.successBg }]}>
+                    <Ionicons name="pricetag" size={18} color={theme.colors.success} />
+                  </View>
+                  <View style={{ marginLeft: 10, flex: 1 }}>
+                    <Text style={[theme.typography.label, { color: theme.colors.textPrimary, fontWeight: '700' }]}>
+                      {appliedCoupon.code} Applied
+                    </Text>
+                    <Text style={[theme.typography.caption, { color: theme.colors.success, marginTop: 1 }]}>
+                      You saved {formatPrice(appliedDiscount)} with this offer
+                    </Text>
+                  </View>
+                </View>
+                <TouchableOpacity onPress={handleRemoveCoupon} style={styles.removeCouponBtn}>
+                  <Text style={[theme.typography.labelSmall, { color: theme.colors.error, fontWeight: '700' }]}>REMOVE</Text>
+                </TouchableOpacity>
+              </View>
+            </Card>
+          ) : (
+            <Card padding="medium" style={{ marginBottom: 16, borderRadius: 18 }}>
+              <TouchableOpacity onPress={openOffersDrawer} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                  <View style={[styles.offerCircleIcon, { backgroundColor: theme.colors.primaryBg }]}>
+                    <Ionicons name="gift-outline" size={18} color={theme.colors.primary} />
+                  </View>
+                  <View style={{ marginLeft: 10, flex: 1 }}>
+                    <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>Special offers for you</Text>
+                    <Text style={[theme.typography.caption, { color: theme.colors.textSecondary }]}>Tap to view eligible coupons</Text>
+                  </View>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.primary} />
+              </TouchableOpacity>
+              <View style={styles.couponInputRow}>
+                <TextInput
+                  style={[styles.couponInput, { borderColor: theme.colors.border, color: theme.colors.textPrimary, backgroundColor: theme.colors.inputBg }]}
+                  placeholder="ENTER COUPON CODE"
+                  placeholderTextColor={theme.colors.textMuted}
+                  value={couponInput}
+                  onChangeText={setCouponInput}
+                  autoCapitalize="characters"
+                />
+                <TouchableOpacity
+                  onPress={() => handleApplyCoupon()}
+                  disabled={validatingCoupon || !couponInput.trim()}
+                  style={[
+                    styles.couponApplyBtn,
+                    { backgroundColor: theme.colors.primary, opacity: validatingCoupon || !couponInput.trim() ? 0.6 : 1 }
+                  ]}
+                >
+                  {validatingCoupon ? (
+                    <ActivityIndicator size="small" color={theme.colors.textInverse} />
+                  ) : (
+                    <Text style={[theme.typography.labelSmall, { color: theme.colors.textInverse, fontWeight: '700' }]}>APPLY</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </Card>
+          )}
+
+          {/* 5. Bill Summary */}
+          <Card padding="medium" style={{ borderRadius: 18 }}>
+            <Text style={[theme.typography.label, { color: theme.colors.textPrimary, marginBottom: 10 }]}>Bill Summary</Text>
             <View style={styles.priceRow}>
               <Text style={[theme.typography.body, { color: theme.colors.textSecondary }]}>Subtotal</Text>
               <Text style={[theme.typography.body, { color: theme.colors.textPrimary }]}>{formatPrice(subtotal)}</Text>
             </View>
-            {Boolean(appliedDiscount > 0) ? (
-              <View style={styles.priceRow}>
-                <Text style={[theme.typography.body, { color: theme.colors.success }]}>
-                  Coupon ({appliedCoupon?.code})
-                </Text>
-                <Text style={[theme.typography.body, { color: theme.colors.success, fontWeight: '700' }]}>
-                  - {formatPrice(appliedDiscount)}
-                </Text>
-              </View>
-            ) : null}
-            {Boolean(useWallet && appliedWalletDiscount > 0) ? (
-              <View style={styles.priceRow}>
-                <Text style={[theme.typography.body, { color: theme.colors.success }]}>Wallet Credits</Text>
-                <Text style={[theme.typography.body, { color: theme.colors.success }]}>- {formatPrice(appliedWalletDiscount)}</Text>
-              </View>
-            ) : null}
             {deliveryEval.enabled ? (
               <View style={styles.priceRow}>
                 <Text style={[theme.typography.body, { color: theme.colors.textSecondary }]}>
                   Delivery Fee{deliveryEval.distanceKm != null ? ` (${deliveryEval.distanceKm.toFixed(1)} km)` : ''}
                 </Text>
-                <Text
-                  style={[
-                    theme.typography.body,
-                    { color: deliveryFee === 0 ? theme.colors.success : theme.colors.textPrimary, fontWeight: '700' },
-                  ]}
-                >
+                <Text style={[theme.typography.body, { color: deliveryFee === 0 ? theme.colors.success : theme.colors.textPrimary, fontWeight: deliveryFee === 0 ? '700' : '400' }]}>
                   {!deliveryEval.deliverable ? 'Unavailable' : deliveryFee === 0 ? 'FREE' : formatPrice(deliveryFee)}
                 </Text>
               </View>
             ) : null}
-            {!deliveryEval.deliverable && deliveryEval.reason ? (
-              <View
-                style={{
-                  backgroundColor: theme.colors.errorBg,
-                  borderColor: theme.colors.error,
-                  borderWidth: 1,
-                  borderRadius: 10,
-                  padding: 10,
-                  marginBottom: 10,
-                }}
-              >
-                <Text style={[theme.typography.caption, { color: theme.colors.error }]}>
-                  {deliveryEval.reason}
-                </Text>
+            {appliedDiscount > 0 ? (
+              <View style={styles.priceRow}>
+                <Text style={[theme.typography.body, { color: theme.colors.success }]}>Coupon ({appliedCoupon?.code})</Text>
+                <Text style={[theme.typography.body, { color: theme.colors.success }]}>-{formatPrice(appliedDiscount)}</Text>
               </View>
             ) : null}
-            <View style={styles.priceRow}>
-              <Text style={[theme.typography.h3, { color: theme.colors.textPrimary }]}>Total</Text>
-              <Text style={[theme.typography.price, { color: theme.colors.primary }]}>{formatPrice(total)}</Text>
-            </View>
-          </View>
-        ) : null}
-        ListEmptyComponent={() => (
-          <View style={styles.empty}>
-            <Text style={{ fontSize: 64 }}>🧺</Text>
-            <Text style={[theme.typography.h3, { color: theme.colors.textPrimary, marginTop: 16 }]}>Cart is empty</Text>
-            <Text style={[theme.typography.body, { color: theme.colors.textSecondary, marginTop: 8 }]}>Browse services to add items</Text>
-          </View>
-        )}
-      />
+            {appliedWalletDiscount > 0 ? (
+              <View style={styles.priceRow}>
+                <Text style={[theme.typography.body, { color: theme.colors.primary }]}>Wallet Credit</Text>
+                <Text style={[theme.typography.body, { color: theme.colors.primary }]}>-{formatPrice(appliedWalletDiscount)}</Text>
+              </View>
+            ) : null}
+            {!deliveryEval.deliverable && deliveryEval.reason ? (
+              <View style={{ backgroundColor: theme.colors.errorBg, borderColor: theme.colors.error, borderWidth: 1, borderRadius: 10, padding: 10, marginTop: 6 }}>
+                <Text style={[theme.typography.caption, { color: theme.colors.error }]}>{deliveryEval.reason}</Text>
+              </View>
+            ) : null}
+          </Card>
+        </ScrollView>
+      )}
       {Boolean(cart.length > 0) ? (
         <View style={[styles.bottomBar, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border }, theme.shadows.lg as any]}>
-          <Button
-            title={!deliveryEval.deliverable ? 'Outside Delivery Range' : 'Place Order'}
-            onPress={handlePlaceOrder}
-            loading={loading}
-            disabled={!deliveryEval.deliverable}
-            icon="checkmark-circle-outline"
-          />
+          {walletBalance > 0 ? (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => setUseWallet(!useWallet)}
+              style={[styles.walletStrip, { borderBottomColor: theme.colors.divider }]}
+            >
+              <Text style={[theme.typography.caption, { color: theme.colors.textSecondary }]}>
+                Wallet Balance: <Text style={{ color: theme.colors.textPrimary, fontWeight: '700' }}>{formatPrice(walletBalance)}</Text>
+              </Text>
+              <Text style={[theme.typography.caption, { color: useWallet ? theme.colors.success : theme.colors.primary, fontWeight: '700' }]}>
+                {useWallet ? 'Applied ✓' : 'Use Wallet ›'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          <View style={styles.checkoutRow}>
+            <View style={{ flex: 1, marginRight: 12 }}>
+              <Text style={[styles.payLabel, { color: theme.colors.textMuted }]}>PAY ON DELIVERY</Text>
+              <Text style={[theme.typography.label, { color: theme.colors.textPrimary, marginTop: 1 }]} numberOfLines={1}>
+                Cash / UPI
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handlePlaceOrder}
+              disabled={loading || !deliveryEval.deliverable}
+              style={[
+                styles.placeOrderBtn,
+                {
+                  backgroundColor: !deliveryEval.deliverable ? theme.colors.disabled : theme.colors.primary,
+                  opacity: loading ? 0.75 : 1,
+                },
+              ]}
+            >
+              <View style={{ marginRight: 14 }}>
+                <Text style={[styles.placeTotal, { color: theme.colors.textInverse }]}>
+                  {formatPrice(total)}
+                </Text>
+                <Text style={[styles.placeTotalSub, { color: theme.colors.textInverse }]}>TOTAL</Text>
+              </View>
+              {loading ? (
+                <ActivityIndicator size="small" color={theme.colors.textInverse} />
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text style={[styles.placeActionText, { color: theme.colors.textInverse }]}>
+                    {!deliveryEval.deliverable ? 'Out of Range' : 'Place Order'}
+                  </Text>
+                  <Ionicons name="caret-forward" size={14} color={theme.colors.textInverse} style={{ marginLeft: 4 }} />
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
       ) : null}
 
@@ -527,7 +653,7 @@ export default function CartScreen({ route, navigation }: Props) {
                 </Text>
               </View>
             ) : (
-              <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+              <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
                 {availableOffers.map((offer) => {
                   const isCurrent = appliedCoupon?.code === offer.code;
                   return (
@@ -629,12 +755,37 @@ const styles = StyleSheet.create({
   stepBtn: { width: 28, height: 28, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   qtyText: { minWidth: 24, textAlign: 'center' },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  pickupHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  daySegmented: { flexDirection: 'row', borderRadius: 10, borderWidth: 1, padding: 2, gap: 2 },
+  daySegmentBtn: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 8 },
+  daySegmentText: { fontSize: 12.5, fontWeight: '700' },
   slotChip: { width: '48.5%', marginBottom: 8, paddingHorizontal: 4 },
   addressBtn: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 12, borderWidth: 1, marginTop: 4 },
   changeBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
   priceRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
   empty: { alignItems: 'center', paddingTop: 80 },
-  bottomBar: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 16, borderTopWidth: 1 },
+  bottomBar: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingTop: 10, paddingBottom: Platform.OS === 'ios' ? 24 : 14, borderTopWidth: 1 },
+  zHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  zBackBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  savingsBanner: { paddingHorizontal: 16, paddingVertical: 8 },
+  savingsText: { fontSize: 12.5, fontWeight: '700' },
+  addMoreBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 11, borderRadius: 12, borderWidth: 1, marginBottom: 14 },
+  walletStrip: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 8, marginBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  checkoutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  payLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.6 },
+  placeOrderBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
+  placeTotal: { fontSize: 14, fontWeight: '800', lineHeight: 16 },
+  placeTotalSub: { fontSize: 9.5, fontWeight: '700', opacity: 0.85, letterSpacing: 0.5 },
+  offerCircleIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  groupedItemRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  zStepper: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, borderWidth: 1, paddingHorizontal: 2, paddingVertical: 2 },
+  zStepHit: { paddingHorizontal: 5, paddingVertical: 2 },
+  zQtyText: { minWidth: 16, textAlign: 'center', fontSize: 12.5, fontWeight: '800' },
+  cardActionsRow: { flexDirection: 'row', gap: 10, marginTop: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  cardActionPill: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 9, borderRadius: 10, borderWidth: 1, gap: 6 },
+  cardActionText: { fontSize: 12.5, fontWeight: '600' },
+  noteInput: { marginTop: 10, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13, minHeight: 44 },
+  placeActionText: { fontSize: 14.5, fontWeight: '800' },
   deleteBtn: { marginLeft: 12, padding: 4 },
   couponInputRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
   couponInput: { flex: 1, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13, fontWeight: '600' },

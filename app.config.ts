@@ -4,6 +4,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: config.name || 'LaundroFlow',
   slug: config.slug || 'mobile',
+  plugins: [...(config.plugins || []), 'expo-secure-store'],
   android: {
     ...config.android,
     config: {

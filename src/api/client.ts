@@ -1,5 +1,5 @@
 import axios, { InternalAxiosRequestConfig, AxiosResponse } from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getToken, removeToken } from '../utils/tokenStorage';
 import store from '../store';
 import { startLoading, stopLoading, showToast } from '../store/slices/uiSlice';
 
@@ -46,7 +46,7 @@ api.interceptors.request.use(
       console.log('[API REQ]', config.method?.toUpperCase(), config.url);
     }
 
-    const token = await AsyncStorage.getItem('@token');
+    const token = await getToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -82,8 +82,15 @@ api.interceptors.response.use(
 
     const method = config.method?.toUpperCase();
     const message = response.data?.message;
+    const isFailure = response.status >= 400 || response.data?.success === false;
     if (method && method !== 'GET' && message) {
-      store.dispatch(showToast({ type: 'success', message }));
+      if (isFailure) {
+        if (!config.hideErrorToast) {
+          store.dispatch(showToast({ type: 'error', message }));
+        }
+      } else {
+        store.dispatch(showToast({ type: 'success', message }));
+      }
     }
 
     return response;
@@ -113,9 +120,10 @@ api.interceptors.response.use(
     }
 
     if (error.response?.status === 401) {
-      await AsyncStorage.removeItem('@token');
+      await removeToken();
       try {
-        const { logout } = await import('../store/slices/authSlice');
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { logout } = require('../store/slices/authSlice');
         store.dispatch(logout());
       } catch (e) {
         if (__DEV__) {

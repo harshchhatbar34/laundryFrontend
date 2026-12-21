@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "LaundroFlow",
+    "name": "WashKing",
     "slug": "mobile",
     "version": "1.0.0",
     "sdkVersion": "58.0.0",
@@ -43,7 +43,7 @@
       ],
       "config": {
         "googleMaps": {
-          "apiKey": "AIzaSyD9c0AUbUubY6FSLyUsyi0dBvweYnxzryg"
+          "apiKey": ""
         }
       }
     },

@@ -203,7 +203,7 @@ export default function EditOwnerScreen({ route, navigation }: Props) {
         <ScrollView
           contentContainerStyle={{ padding: 20, paddingBottom: 60 }}
           keyboardShouldPersistTaps="handled"
-        >
+         keyboardDismissMode="on-drag">
           {/* Photo Section */}
           <View style={styles.photoContainer}>
             <TouchableOpacity onPress={handlePickImage} activeOpacity={0.8} style={styles.avatarWrapper}>

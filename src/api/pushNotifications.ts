@@ -43,7 +43,7 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
     console.warn(`[Push] Permission DENIED. Status: ${finalStatus}`);
     Alert.alert(
       'Notifications Disabled',
-      'Please enable notifications in your phone Settings → Apps → LaundroFlow → Notifications.'
+      'Please enable notifications in your phone Settings → Apps → WashKing → Notifications.'
     );
     return null;
   }
@@ -52,7 +52,7 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
   if (Platform.OS === 'android' && !__DEV__) {
     try {
       await Notifications.setNotificationChannelAsync('default', {
-        name: 'LaundroFlow',
+        name: 'WashKing',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
         lightColor: '#06B5D4',
@@ -86,20 +86,20 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
       Constants.expoConfig?.extra?.eas?.projectId ||
       Constants.easConfig?.projectId ||
       PROJECT_ID;
-    console.log(`[Push] Attempting getExpoPushTokenAsync (projectId=${projectId})...`);
+    if (__DEV__) console.log(`[Push] Attempting getExpoPushTokenAsync (projectId=${projectId})...`);
     const tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
     if (tokenData?.data) {
-      console.log(`[Push] ✅ Expo push token obtained: ${tokenData.data}`);
+      if (__DEV__) console.log(`[Push] ✅ Expo push token obtained: ${tokenData.data}`);
       return tokenData.data;
     }
     return null;
   } catch (e: any) {
-    console.warn('[Push] Strategy 2 failed:', e?.message || e);
+    if (__DEV__) console.warn('[Push] Strategy 2 failed:', e?.message || e);
     return null;
   }
   return null;
 } catch (err: any) {
-  console.warn('[Push] Error in registerForPushNotifications:', err?.message || err);
+  if (__DEV__) console.warn('[Push] Error in registerForPushNotifications:', err?.message || err);
   return null;
 }
 };
@@ -109,16 +109,18 @@ export const registerForPushNotifications = async (): Promise<string | null> => 
  */
 export const savePushToken = async (token: string): Promise<void> => {
   try {
-    console.log(`[Push] Saving token to backend (token=${token.substring(0, 25)}...)...`);
+    if (__DEV__) console.log(`[Push] Saving token to backend (token=${token.substring(0, 25)}...)...`);
     const res = await api.patch(USER_PUSH_TOKEN, { pushToken: token }, {
       hideLoader: true,
       hideErrorToast: true,
     } as any);
-    console.log('[Push] ✅ Token successfully saved to backend. Response status:', res?.status || 'OK');
+    if (__DEV__) console.log('[Push] ✅ Token successfully saved to backend. Response status:', res?.status || 'OK');
   } catch (e: any) {
-    console.error('[Push] ❌ Failed to save token to backend:', e?.message || e);
-    if (e?.response) {
-      console.error('[Push] Response error data:', JSON.stringify(e.response.data));
+    if (__DEV__) {
+      console.error('[Push] ❌ Failed to save token to backend:', e?.message || e);
+      if (e?.response) {
+        console.error('[Push] Response error data:', JSON.stringify(e.response.data));
+      }
     }
   }
 };

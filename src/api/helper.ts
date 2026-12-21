@@ -37,12 +37,19 @@ export const acceptOrder = async (id: string): Promise<any> => {
 export const updateOrderStatus = async (
   id: string,
   status: string,
-  note?: string
+  note?: string,
+  extra?: { pickupRemark?: string; pickupImages?: string[] }
 ): Promise<any> => {
   try {
     const body: Record<string, any> = { action: 'status', status };
     if (note) {
       body.note = note;
+    }
+    if (extra?.pickupRemark?.trim()) {
+      body.pickupRemark = extra.pickupRemark.trim();
+    }
+    if (extra?.pickupImages && extra.pickupImages.length > 0) {
+      body.pickupImages = extra.pickupImages;
     }
     const response = await api.patch(HELPER_ORDER_DETAIL(id), body);
     return response.data;

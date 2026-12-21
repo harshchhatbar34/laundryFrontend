@@ -19,6 +19,7 @@ import ScreenWrapper from '../../components/ui/ScreenWrapper';
 import Header from '../../components/ui/Header';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
+import Chip from '../../components/ui/Chip';
 import { useTheme } from '../../theme/ThemeContext';
 import { createServiceElement, updateServiceElement, getServices as getOwnerServices } from '../../api/owner';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -32,6 +33,15 @@ interface ServiceItemRow {
   price: string;
 }
 
+const SERVICE_CATEGORIES = [
+  'Wash & Fold',
+  'Dry Clean',
+  'Iron & Steam',
+  'Shoe & Bag',
+  'Home & Linen',
+  'Specialty',
+];
+
 export default function AddServiceElementScreen({ route, navigation }: Props) {
   const { theme } = useTheme();
   const dispatch = useDispatch();
@@ -40,6 +50,7 @@ export default function AddServiceElementScreen({ route, navigation }: Props) {
 
   const [form, setForm] = useState({
     name: editItem?.name || '',
+    category: editItem?.category || 'Wash & Fold',
     description: editItem?.description || '',
     price: editItem?.price?.toString() || '',
     discount: editItem?.discount?.toString() || '0',
@@ -189,6 +200,7 @@ export default function AddServiceElementScreen({ route, navigation }: Props) {
 
         data = {
           name: form.name.trim(),
+          category: form.category.trim() || 'General',
           description: form.description.trim(),
           imageUrl: form.imageUrl,
           image: form.imageUrl,
@@ -199,6 +211,7 @@ export default function AddServiceElementScreen({ route, navigation }: Props) {
       } else {
         data = {
           name: form.name.trim(),
+          category: form.category.trim() || 'General',
           description: form.description.trim(),
           price: parseFloat(form.price) || 0,
         };
@@ -220,7 +233,7 @@ export default function AddServiceElementScreen({ route, navigation }: Props) {
     <ScreenWrapper edges={[]}>
       <Header title={`${isEdit ? 'Edit' : 'Add'} ${titles[type]}`} showBack onBack={() => navigation.goBack()} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           {type !== 'price' && (
             <Input
               key="name-input"
@@ -249,6 +262,33 @@ export default function AddServiceElementScreen({ route, navigation }: Props) {
               keyboardType={Platform.OS === 'ios' ? 'decimal-pad' : 'numeric'}
               icon="cash-outline"
             />
+          )}
+
+          {type === 'service' && (
+            <View style={{ marginBottom: 12 }}>
+              <Text style={[theme.typography.labelSmall, { color: theme.colors.textSecondary, marginBottom: 8 }]}>
+                Category
+              </Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+                {SERVICE_CATEGORIES.map((cat) => (
+                  <Chip
+                    key={cat}
+                    label={cat}
+                    selected={form.category.toLowerCase() === cat.toLowerCase()}
+                    onPress={() => set('category', cat)}
+                    style={{ marginRight: 8 }}
+                  />
+                ))}
+              </ScrollView>
+              <Input
+                key="category-input"
+                label="Category Name"
+                value={form.category}
+                onChangeText={(v) => set('category', v)}
+                placeholder="e.g. Wash & Fold"
+                icon="grid-outline"
+              />
+            </View>
           )}
 
           {type === 'service' && (
@@ -518,7 +558,7 @@ export default function AddServiceElementScreen({ route, navigation }: Props) {
                 <Ionicons name="close" size={24} color={theme.colors.textPrimary} />
               </TouchableOpacity>
             </View>
-            <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+            <ScrollView contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
               {availablePickerItems.length === 0 ? (
                 <View style={{ paddingVertical: 28, alignItems: 'center' }}>
                   <Ionicons name="checkmark-circle-outline" size={36} color={theme.colors.primary} />

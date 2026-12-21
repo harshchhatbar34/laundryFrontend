@@ -6,6 +6,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getTabScreenOptions } from './navigationRef';
 import { LivingTabBarItem } from '../components/ui/LivingTabBarItem';
+import FloatingPillTabBar from '../components/ui/FloatingPillTabBar';
 
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 import OwnerManagementScreen from '../screens/admin/OwnerManagementScreen';
@@ -125,6 +126,7 @@ export default function AdminTabs() {
     <Tab.Navigator
       id="AdminTabs"
       backBehavior="history"
+      tabBar={(props) => <FloatingPillTabBar {...props} />}
       screenOptions={getTabScreenOptions(theme.colors.tabBar, theme.colors.border, insets.bottom)}
     >
       <Tab.Screen

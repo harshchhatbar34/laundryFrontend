@@ -9,6 +9,8 @@ import {
   TouchableOpacity,
   StyleSheet,
   Share,
+  Linking,
+  Modal,
 } from 'react-native';
 import { useSelector, useDispatch } from 'react-redux';
 import { useFocusEffect } from '@react-navigation/native';
@@ -20,7 +22,7 @@ import { useTheme } from '../../theme/ThemeContext';
 import { RootState } from '../../store';
 import { logout, updateUser } from '../../store/slices/authSlice';
 import { showToast } from '../../store/slices/uiSlice';
-import { updateProfile, getAddresses, getWallet } from '../../api/user';
+import { getProfile, updateProfile, getAddresses, getWallet } from '../../api/user';
 
 import ScreenWrapper from '../../components/ui/ScreenWrapper';
 import Header from '../../components/ui/Header';
@@ -187,6 +189,10 @@ export default function CustomerProfileScreen({ navigation }: Props) {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [showWalletLogs, setShowWalletLogs] = useState(false);
 
+  // Help & Support
+  const [supportSettings, setSupportSettings] = useState<Record<string, string>>({});
+  const [policyModal, setPolicyModal] = useState<{ title: string; body: string } | null>(null);
+
   // Load addresses & wallet whenever screen focuses — cache-first approach
   useFocusEffect(
     useCallback(() => {
@@ -235,6 +241,13 @@ export default function CustomerProfileScreen({ navigation }: Props) {
       const isFirstLoad = addresses.length === 0;
       fetchAddresses(!isFirstLoad);
       fetchWallet();
+      getProfile()
+        .then((res) => {
+          if (!cancelled && res?.data?.supportSettings) {
+            setSupportSettings(res.data.supportSettings);
+          }
+        })
+        .catch(() => {});
       return () => {
         cancelled = true;
       };
@@ -320,9 +333,9 @@ export default function CustomerProfileScreen({ navigation }: Props) {
       {/* ── Single Scrollable Page ───────────────────────────────────────────── */}
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ backgroundColor: theme.colors.background }}
+        contentContainerStyle={{ backgroundColor: theme.colors.background, paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}
-      >
+       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       {/* ── Hero Banner ─────────────────────────────────────────────────────── */}
       <LinearGradient
         colors={heroGradient}
@@ -490,26 +503,28 @@ export default function CustomerProfileScreen({ navigation }: Props) {
                   <View style={styles.referralBtnGroup}>
                     <TouchableOpacity
                       onPress={handleShareReferral}
-                      style={[styles.shareBtn, { backgroundColor: theme.colors.primary }]}
-                      activeOpacity={0.8}
+                      style={styles.referralIconBtn}
+                      hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                      activeOpacity={0.7}
+                      accessibilityLabel="Share referral link"
                     >
-                      <Ionicons name="share-social-outline" size={15} color="#fff" />
-                      <Text style={styles.shareBtnText}>Share</Text>
+                      <Ionicons name="share-social-outline" size={20} color={theme.colors.primary} />
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={handleCopyReferral}
-                      style={[styles.copyBtn, { backgroundColor: theme.colors.primaryBg, borderColor: theme.colors.primary, borderWidth: 1 }]}
-                      activeOpacity={0.8}
+                      style={styles.referralIconBtn}
+                      hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+                      activeOpacity={0.7}
+                      accessibilityLabel="Copy referral link"
                     >
-                      <Ionicons name="copy-outline" size={14} color={theme.colors.primary} />
-                      <Text style={[styles.copyBtnText, { color: theme.colors.primary }]}>Copy</Text>
+                      <Ionicons name="copy-outline" size={20} color={theme.colors.primary} />
                     </TouchableOpacity>
                   </View>
                 </View>
               ) : null}
 
               {/* Referral Info Description */}
-              <View style={[styles.infoCallout, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9' }]}>
+              <View style={[styles.infoCallout, { backgroundColor: theme.colors.surfaceVariant }]}>
                 <Ionicons name="gift-outline" size={16} color={theme.colors.primary} style={{ marginTop: 2 }} />
                 <Text style={[styles.infoCalloutText, { color: theme.colors.textSecondary }]}>
                   Share your referral link! When friends join, you get flat credits. Plus, earn 1% cashback on all their orders!
@@ -737,6 +752,117 @@ export default function CustomerProfileScreen({ navigation }: Props) {
           </Card>
         </FadeSlideIn>
 
+        {/* ── Help & Support ────────────────────────────────────────────────── */}
+        <FadeSlideIn delay={200} style={styles.fadeSlide}>
+          <Card padding="none" style={styles.card}>
+            <View style={{ paddingHorizontal: 18, paddingVertical: 6 }}>
+              {[
+                {
+                  icon: 'call-outline' as const,
+                  color: '#06B6D4',
+                  title: 'Call Customer Support',
+                  subtitle: supportSettings.phone || 'Support phone not added yet',
+                  onPress: () => {
+                    if (!supportSettings.phone) {
+                      dispatch(showToast({ type: 'info', message: 'Support phone not configured yet' }));
+                      return;
+                    }
+                    Linking.openURL(`tel:${supportSettings.phone.replace(/\s+/g, '')}`);
+                  },
+                },
+                {
+                  icon: 'logo-whatsapp' as const,
+                  color: '#22C55E',
+                  title: 'WhatsApp Chat Support',
+                  subtitle: 'Instant chat assistance for orders',
+                  onPress: () => {
+                    const num = (supportSettings.whatsapp || '').replace(/[^0-9]/g, '');
+                    if (!num) {
+                      dispatch(showToast({ type: 'info', message: 'WhatsApp support not configured yet' }));
+                      return;
+                    }
+                    Linking.openURL(`https://wa.me/${num}`);
+                  },
+                },
+                {
+                  icon: 'mail-outline' as const,
+                  color: '#38BDF8',
+                  title: 'Email Support',
+                  subtitle: supportSettings.email || 'Support email not added yet',
+                  onPress: () => {
+                    if (!supportSettings.email) {
+                      dispatch(showToast({ type: 'info', message: 'Support email not configured yet' }));
+                      return;
+                    }
+                    Linking.openURL(`mailto:${supportSettings.email}`);
+                  },
+                },
+                {
+                  icon: 'help-circle-outline' as const,
+                  color: '#F59E0B',
+                  title: 'Laundry FAQs',
+                  subtitle: 'Common ordering & service questions',
+                  onPress: () => setPolicyModal({
+                    title: 'Laundry FAQs',
+                    body: supportSettings.faqs || 'No FAQs added yet. Contact customer support for help with pickup, wash, or delivery.',
+                  }),
+                },
+                {
+                  icon: 'information-circle-outline' as const,
+                  color: '#F59E0B',
+                  title: 'About Us',
+                  subtitle: 'Story, philosophy & laundry standards',
+                  onPress: () => setPolicyModal({
+                    title: 'About Us',
+                    body: supportSettings.aboutUs || 'Fresh, hygienic, and reliable laundry & dry cleaning delivered to your doorstep.',
+                  }),
+                },
+                {
+                  icon: 'document-text-outline' as const,
+                  color: '#38BDF8',
+                  title: 'Terms & Conditions',
+                  subtitle: 'Laundry ordering & service policies',
+                  onPress: () => setPolicyModal({
+                    title: 'Terms & Conditions',
+                    body: supportSettings.termsAndConditions || 'Standard laundry care and delivery policies apply to all orders.',
+                  }),
+                },
+                {
+                  icon: 'shield-checkmark-outline' as const,
+                  color: '#22C55E',
+                  title: 'Privacy Policy',
+                  subtitle: 'Data security & customer privacy',
+                  onPress: () => setPolicyModal({
+                    title: 'Privacy Policy',
+                    body: supportSettings.privacyPolicy || 'Your personal details and addresses are used solely to fulfill your laundry orders.',
+                  }),
+                },
+              ].map((row, idx) => (
+                <TouchableOpacity
+                  key={row.title}
+                  onPress={row.onPress}
+                  activeOpacity={0.7}
+                  style={[
+                    styles.supportRow,
+                    idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.divider },
+                  ]}
+                >
+                  <View style={[styles.supportIconBox, { backgroundColor: `${row.color}18`, borderColor: `${row.color}30` }]}>
+                    <Ionicons name={row.icon} size={18} color={row.color} />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>{row.title}</Text>
+                    <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 1 }]} numberOfLines={1}>
+                      {row.subtitle}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          </Card>
+        </FadeSlideIn>
+
         {/* ── Logout Button ──────────────────────────────────────────────────── */}
         <FadeSlideIn delay={240} style={styles.fadeSlide}>
           <Button
@@ -761,6 +887,31 @@ export default function CustomerProfileScreen({ navigation }: Props) {
         }}
         onCancel={() => setShowLogoutModal(false)}
       />
+
+      <Modal
+        visible={Boolean(policyModal)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPolicyModal(null)}
+      >
+        <View style={styles.policyModalOverlay}>
+          <View style={[styles.policyModalCard, { backgroundColor: theme.colors.surface }]}>
+            <View style={styles.policyModalHeader}>
+              <Text style={[theme.typography.h4, { color: theme.colors.textPrimary, flex: 1 }]}>
+                {policyModal?.title}
+              </Text>
+              <TouchableOpacity onPress={() => setPolicyModal(null)} hitSlop={theme.hitSlop}>
+                <Ionicons name="close" size={22} color={theme.colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+              <Text style={[theme.typography.body, { color: theme.colors.textSecondary, lineHeight: 22 }]}>
+                {policyModal?.body}
+              </Text>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </ScreenWrapper>
   );
 }
@@ -1059,31 +1210,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  shareBtn: {
-    flexDirection: 'row',
+  referralIconBtn: {
+    padding: 6,
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-    gap: 4,
-  },
-  shareBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  copyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
-    gap: 3,
-  },
-  copyBtnText: {
-    color: '#06B5D4',
-    fontSize: 12,
-    fontWeight: '700',
+    justifyContent: 'center',
   },
   infoCallout: {
     flexDirection: 'row',
@@ -1144,5 +1274,34 @@ const styles = StyleSheet.create({
   txDate: {
     fontSize: 11,
     marginTop: 2,
+  },
+  supportRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  supportIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  policyModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  policyModalCard: {
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    padding: 20,
+    paddingBottom: 32,
+  },
+  policyModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
   },
 });

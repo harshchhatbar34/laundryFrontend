@@ -26,10 +26,10 @@ export const tokens = {
     backgroundDark: '#071923',
 
     // Borders & Dividers
-    border: '#E2E8F0',
-    borderLight: '#F1F5F9',
+    border: '#E5EEF5',
+    borderLight: '#EEF4F9',
     borderGold: '#BAE6FD',
-    divider: '#F1F5F9',
+    divider: '#EEF4F9',
 
     // Typography Colors
     textPrimary: '#0F172A',

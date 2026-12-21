@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
+  Animated,
   View,
   Text,
   TouchableOpacity,
@@ -18,9 +19,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSelector, useDispatch } from 'react-redux';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
+import { getServiceVisual } from '../../utils/helpers';
 import * as Clipboard from 'expo-clipboard';
 import ScreenWrapper from '../../components/ui/ScreenWrapper';
 import Card from '../../components/ui/Card';
+import LocationTopBar from '../../components/ui/LocationTopBar';
+import CenteredLoader from '../../components/ui/CenteredLoader';
 import SlideUpModal from '../../animations/SlideUpModal';
 import { useTheme } from '../../theme/ThemeContext';
 import { getNearestBranch } from '../../api/branches';
@@ -28,7 +32,7 @@ import { getServices, getMasters } from '../../api/services';
 import { getAddresses } from '../../api/user';
 import { getActiveClosingNotice } from '../../api/owner';
 import { getCustomerOffers } from '../../api/offers';
-import { addToCart, updateCartQuantity, removeFromCart } from '../../store/slices/orderSlice';
+import { addToCart, updateCartQuantity, removeFromCart, setSelectedBranch as setReduxSelectedBranch, setTabBarHidden } from '../../store/slices/orderSlice';
 import { showToast } from '../../store/slices/uiSlice';
 import { formatPrice } from '../../utils/helpers';
 import { SERVICE_ICONS } from '../../utils/constants';
@@ -37,7 +41,7 @@ import { HomeStackParamList } from '../../navigation/CustomerTabs';
 import { AppDispatch, RootState } from '../../store';
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
-const SERVICE_CARD_WIDTH = Math.floor((SCREEN_WIDTH - 32 - 20) / 3);
+const SERVICE_CARD_WIDTH = Math.floor((SCREEN_WIDTH - 32 - 20) / 2.65);
 const FEATURE_CARD_WIDTH = Math.floor((SCREEN_WIDTH - 32 - 12) / 2);
 
 const SERVICE_TAGLINES: Record<string, string> = {
@@ -64,25 +68,54 @@ const getServiceTagline = (name: string): string => {
   return 'Deep • Hygienic';
 };
 
-const getServiceVisual = (name: string) => {
-  const n = name.toLowerCase();
-  if (n.includes('dry')) {
-    return { icon: 'shirt-outline' as const, color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.12)' };
-  }
-  if (n.includes('shoe')) {
-    return { icon: 'footsteps-outline' as const, color: '#06B5D4', bg: 'rgba(6, 181, 212, 0.12)' };
-  }
-  if (n.includes('iron')) {
-    return { icon: 'flame-outline' as const, color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.12)' };
-  }
-  if (n.includes('sofa') || n.includes('couch')) {
-    return { icon: 'bed-outline' as const, color: '#06B5D4', bg: 'rgba(6, 181, 212, 0.12)' };
-  }
-  if (n.includes('carpet') || n.includes('mat')) {
-    return { icon: 'layers-outline' as const, color: '#38BDF8', bg: 'rgba(56, 189, 248, 0.12)' };
-  }
-  return { icon: 'water-outline' as const, color: '#06B5D4', bg: 'rgba(6, 181, 212, 0.12)' };
-};
+function WaterServiceBox({
+  style,
+  rippleColor,
+  onPress,
+  children,
+}: {
+  style: any;
+  rippleColor: string;
+  onPress: () => void;
+  children: React.ReactNode;
+}) {
+  const rippleScale = useRef(new Animated.Value(0.25)).current;
+  const rippleOpacity = useRef(new Animated.Value(0)).current;
+
+  const triggerWater = () => {
+    rippleScale.setValue(0.25);
+    rippleOpacity.setValue(0.42);
+    Animated.parallel([
+      Animated.timing(rippleScale, { toValue: 2.2, duration: 420, useNativeDriver: true }),
+      Animated.timing(rippleOpacity, { toValue: 0, duration: 420, useNativeDriver: true }),
+    ]).start();
+  };
+
+  return (
+    <TouchableOpacity
+      style={[style, { overflow: 'hidden' }]}
+      onPressIn={triggerWater}
+      onPress={onPress}
+      activeOpacity={0.78}
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          width: 72,
+          height: 72,
+          borderRadius: 36,
+          borderWidth: 2,
+          borderColor: rippleColor,
+          backgroundColor: rippleColor + '18',
+          opacity: rippleOpacity,
+          transform: [{ scale: rippleScale }],
+        }}
+      />
+      {children}
+    </TouchableOpacity>
+  );
+}
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'HomeMain'>;
 
@@ -94,6 +127,12 @@ export default function HomeScreen({ navigation }: Props) {
 
   const [branches, setBranches] = useState<any[]>([]);
   const [selectedBranch, setSelectedBranch] = useState<any>(null);
+
+  useEffect(() => {
+    if (selectedBranch) {
+      dispatch(setReduxSelectedBranch(selectedBranch));
+    }
+  }, [selectedBranch, dispatch]);
   const [branchModalVisible, setBranchModalVisible] = useState(false);
   const [savedAddresses, setSavedAddresses] = useState<any[]>([]);
   const [locationSearchQuery, setLocationSearchQuery] = useState('');
@@ -101,14 +140,43 @@ export default function HomeScreen({ navigation }: Props) {
   const [locating, setLocating] = useState(false);
 
   const [services, setServices] = useState<any[]>([]);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [selectedService, setSelectedService] = useState<any>(null);
   const [serviceDropdownOpen, setServiceDropdownOpen] = useState(false);
+
+  const getServiceCategory = useCallback((s: any): string => {
+    if (s?.category && s.category !== 'General') return s.category;
+    const n = (s?.name || '').toLowerCase();
+    if (n.includes('dry')) return 'Dry Clean';
+    if (n.includes('iron') || n.includes('steam') || n.includes('press')) return 'Iron & Steam';
+    if (n.includes('shoe') || n.includes('bag')) return 'Shoe & Bag';
+    if (n.includes('sofa') || n.includes('carpet') || n.includes('bed')) return 'Home & Linen';
+    return 'Wash & Fold';
+  }, []);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    services.forEach((s) => set.add(getServiceCategory(s)));
+    return Array.from(set);
+  }, [services, getServiceCategory]);
   const [masters, setMasters] = useState<any>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [userLocation, setUserLocation] = useState({ latitude: 23.0225, longitude: 72.5714 });
   const [activeNotice, setActiveNotice] = useState<any>(null);
   const hasNavigatedNoticeRef = useRef(false);
+  const lastScrollYRef = useRef(0);
   const [offerBanners, setOfferBanners] = useState<any[]>([]);
+
+  const handleMainScroll = useCallback((e: any) => {
+    const y = e.nativeEvent.contentOffset.y;
+    const diff = y - lastScrollYRef.current;
+    if (y > 40 && diff > 6) {
+      dispatch(setTabBarHidden(true));
+    } else if (y <= 20 || diff < -6) {
+      dispatch(setTabBarHidden(false));
+    }
+    lastScrollYRef.current = y;
+  }, [dispatch]);
 
   const getDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
     const R = 6371;
@@ -354,6 +422,8 @@ export default function HomeScreen({ navigation }: Props) {
       }
     } catch (e) {
       console.log('fetchData error:', e);
+    } finally {
+      setInitialLoading(false);
     }
   }, []);
 
@@ -532,7 +602,7 @@ export default function HomeScreen({ navigation }: Props) {
             },
           ]}
           activeOpacity={0.8}
-          onPress={() => (navigation as any).navigate('Profile')}
+          onPress={() => (navigation as any).navigate('Profile', { screen: 'ProfileMain' })}
         >
           <View style={[styles.promoIconContainer, { backgroundColor: 'rgba(6, 181, 212, 0.12)' }]}>
             <Ionicons name="gift-outline" size={26} color={theme.colors.primary} />
@@ -540,7 +610,7 @@ export default function HomeScreen({ navigation }: Props) {
           <View style={{ marginTop: 10 }}>
             <Text style={[styles.promoTitle, { color: theme.colors.textPrimary }]}>Refer & Earn</Text>
             <Text style={[styles.promoDesc, { color: theme.colors.textSecondary }]}>
-              Refer a friend and earn LaundroFlow credits!
+              Refer a friend and earn WashKing credits!
             </Text>
           </View>
           <View style={styles.promoLinkRow}>
@@ -560,8 +630,9 @@ export default function HomeScreen({ navigation }: Props) {
           ]}
           activeOpacity={0.8}
           onPress={() => {
-            if (selectedBranch?.phone) {
-              Linking.openURL(`tel:${selectedBranch.phone}`).catch(() => {});
+            const safePhone = selectedBranch?.phone?.replace(/[^+\d]/g, '');
+            if (safePhone) {
+              Linking.openURL(`tel:${safePhone}`).catch(() => {});
             } else {
               dispatch(showToast({ type: 'info', message: 'Support available: support@freshwash.com' }));
             }
@@ -586,7 +657,7 @@ export default function HomeScreen({ navigation }: Props) {
       {/* ── WHY CHOOSE LAUNDROFLOW ── */}
       <View style={styles.whySectionContainer}>
         <Text style={[styles.whySectionTitle, { color: theme.colors.textPrimary }]}>
-          WHY CHOOSE LAUNDROFLOW
+          WHY CHOOSE WASHKING
         </Text>
 
         <View style={styles.whyGrid}>
@@ -712,58 +783,59 @@ export default function HomeScreen({ navigation }: Props) {
     </View>
   );
 
+  if (initialLoading && services.length === 0) {
+    return (
+      <ScreenWrapper edges={['top']}>
+        <LocationTopBar
+          branch={selectedBranch}
+          onPressLocation={() => setBranchModalVisible(true)}
+          onPressNotifications={() => navigation.navigate('Notifications')}
+        />
+        <CenteredLoader message="Loading services..." />
+      </ScreenWrapper>
+    );
+  }
+
   return (
     <ScreenWrapper edges={['top']}>
-      {/* ── TOP LOCATION HEADER (Image Reference Style) ── */}
-      <View style={[styles.topHeader, { backgroundColor: theme.colors.surface, borderBottomColor: theme.colors.border }]}>
-        <TouchableOpacity
-          style={styles.locationBlock}
-          activeOpacity={0.7}
-          onPress={() => setBranchModalVisible(true)}
-        >
-          {/* Location Pin in Vibrant Coral/Red */}
-          <Ionicons name="location-sharp" size={19} color="#EF4444" style={styles.pinIcon} />
-
-          <View style={{ flex: 1 }}>
-            <View style={styles.branchNameRow}>
-              <Text
-                style={[theme.typography.label, styles.branchNameText, { color: theme.colors.textPrimary }]}
-                numberOfLines={1}
-              >
-                {selectedBranch ? selectedBranch.name : 'Locating nearest branch...'}
-              </Text>
-              <Ionicons name="chevron-down" size={15} color={theme.colors.textPrimary} style={{ marginLeft: 4 }} />
-            </View>
-
-            <Text
-              style={[styles.branchAddressText, { color: theme.colors.textSecondary }]}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-            >
-              {selectedBranch
-                ? `${selectedBranch.addressLine || ''}, ${selectedBranch.city || ''}`
-                : 'Tap to pick your branch outlet'}
-            </Text>
-          </View>
-        </TouchableOpacity>
-
-        {/* Right Actions: Notifications */}
-        <View style={styles.rightActionsRow}>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('Notifications')}
-            style={[styles.iconCircleBtn, { backgroundColor: theme.colors.surfaceVariant }]}
-            activeOpacity={0.75}
-          >
-            <Ionicons name="notifications-outline" size={18} color={theme.colors.textPrimary} />
-          </TouchableOpacity>
-        </View>
-      </View>
-
       <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        onScroll={handleMainScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={{ paddingBottom: 100 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.colors.primary]} />}
         showsVerticalScrollIndicator={false}
       >
+        {/* ── [0] SCROLLABLE LOCATION + VISIT BRANCH (scrolls away together) ── */}
+        <View>
+          <LocationTopBar
+            branch={selectedBranch}
+            onPressLocation={() => setBranchModalVisible(true)}
+            onPressNotifications={() => navigation.navigate('Notifications')}
+          />
+          {selectedBranch ? (
+            <TouchableOpacity
+              style={[
+                styles.directionsBar,
+                {
+                  backgroundColor: theme.colors.surfaceVariant,
+                  borderColor: theme.colors.border,
+                  marginTop: 4,
+                  marginBottom: 8,
+                },
+              ]}
+              onPress={() => openDirections(selectedBranch)}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="navigate-circle-outline" size={18} color={theme.colors.primary} />
+              <Text style={[styles.directionsBarText, { color: theme.colors.textPrimary }]}>
+                Visit {selectedBranch.name} • Get Directions
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
         {/* ── Closing Notice Banner ── */}
         {activeNotice ? (
           <TouchableOpacity
@@ -810,7 +882,7 @@ export default function HomeScreen({ navigation }: Props) {
               pagingEnabled
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.offerBannersScroll}
-            >
+             keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
               {offerBanners.map((b: any, idx: number) => (
                 <TouchableOpacity
                   key={b._id || idx}
@@ -854,29 +926,6 @@ export default function HomeScreen({ navigation }: Props) {
           </View>
         ) : null}
 
-        {/* ── Directions Link for Selected Branch (Before Our Services) ── */}
-        {selectedBranch ? (
-          <TouchableOpacity
-            style={[
-              styles.directionsBar,
-              {
-                backgroundColor: theme.colors.surfaceVariant,
-                borderColor: theme.colors.border,
-                marginTop: 14,
-                marginBottom: 2,
-              },
-            ]}
-            onPress={() => openDirections(selectedBranch)}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="navigate-circle-outline" size={20} color={theme.colors.primary} />
-            <Text style={[styles.directionsBarText, { color: theme.colors.textPrimary }]}>
-              Visit {selectedBranch.name} • Get Directions
-            </Text>
-            <Ionicons name="chevron-forward" size={16} color={theme.colors.textMuted} />
-          </TouchableOpacity>
-        ) : null}
-
         {/* ── Services Section Header ── */}
         <View style={[styles.sectionHeader, { marginTop: selectedBranch ? 12 : 16 }]}>
           <View>
@@ -885,31 +934,15 @@ export default function HomeScreen({ navigation }: Props) {
             </Text>
             {Boolean(selectedService) ? (
               <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}>
-                Tap dropdown to switch • {availableItems.length} items
+                Tap to switch • {availableItems.length} items
               </Text>
             ) : null}
           </View>
-          {Boolean(selectedService) ? (
-            <TouchableOpacity
-              onPress={() => {
-                setSelectedService(null);
-                setServiceDropdownOpen(false);
-              }}
-              style={styles.viewAllBtn}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.viewAllText, { color: theme.colors.primary }]}>View all</Text>
-              <View style={[styles.viewAllArrowCircle, { backgroundColor: theme.colors.primary }]}>
-                <Ionicons name="grid-outline" size={12} color="#FFFFFF" />
-              </View>
-            </TouchableOpacity>
-          ) : (
-            <View style={styles.viewAllBtn}>
-              <Text style={[styles.viewAllText, { color: theme.colors.textSecondary }]}>
-                {services.length} services
-              </Text>
-            </View>
-          )}
+          <View style={styles.viewAllBtn}>
+            <Text style={[styles.viewAllText, { color: theme.colors.textSecondary }]}>
+              {services.length} services
+            </Text>
+          </View>
         </View>
 
         {/* ── When a service is selected: Show Dropdown Selector Card ── */}
@@ -965,14 +998,18 @@ export default function HomeScreen({ navigation }: Props) {
                 </View>
               </View>
 
-              {/* Dropdown Chevron Icon */}
-              <View style={[styles.dropdownIconCircle, { backgroundColor: theme.colors.primaryBg }]}>
-                <Ionicons
-                  name={serviceDropdownOpen ? 'chevron-up' : 'chevron-down'}
-                  size={18}
-                  color={theme.colors.primary}
-                />
-              </View>
+              {/* Right-pointed icon to return to all services */}
+              <TouchableOpacity
+                onPress={() => {
+                  setSelectedService(null);
+                  setServiceDropdownOpen(false);
+                }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                activeOpacity={0.75}
+                style={[styles.dropdownIconCircle, { backgroundColor: theme.colors.primaryBg }]}
+              >
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.primary} />
+              </TouchableOpacity>
             </TouchableOpacity>
 
             {/* Expanded Dropdown Menu: List of all services to easily switch */}
@@ -1045,81 +1082,92 @@ export default function HomeScreen({ navigation }: Props) {
             ) : null}
           </View>
         ) : (
-          /* When NO service is selected: Show full grid (3 per row) */
-          <View style={styles.servicesGridContainer}>
-            {services.map((s: any) => {
-              const isSelected = selectedService?._id === s._id;
-              const visual = getServiceVisual(s.name);
-              const tagline = getServiceTagline(s.name);
-              const hasDiscount = Boolean(s.discount && s.discount > 0);
-
+          /* When NO service is selected: Horizontal scrolling services grouped by category */
+          <View>
+            {categories.map((cat) => {
+              const catServices = services.filter((s: any) => getServiceCategory(s) === cat);
+              if (catServices.length === 0) return null;
               return (
-                <TouchableOpacity
-                  key={s._id}
-                  style={[
-                    styles.serviceGridCard,
-                    {
-                      width: SERVICE_CARD_WIDTH,
-                      backgroundColor: isSelected
-                        ? (isDark ? 'rgba(2, 132, 199, 0.15)' : '#F0F9FF')
-                        : theme.colors.surface,
-                      borderColor: isSelected ? theme.colors.primary : theme.colors.border,
-                      borderWidth: isSelected ? 2 : 1.2,
-                    },
-                  ]}
-                  onPress={() => {
-                    setSelectedService(s);
-                    setServiceDropdownOpen(false);
-                  }}
-                  activeOpacity={0.75}
-                >
-                  {/* Discount Badge if available */}
-                  {hasDiscount ? (
-                    <View style={[styles.gridDiscountBadge, { backgroundColor: theme.colors.successBg }]}>
-                      <Text style={[styles.gridDiscountText, { color: theme.colors.success }]}>
-                        {s.discount}%
-                      </Text>
-                    </View>
-                  ) : null}
+                <View key={cat} style={{ marginTop: 12 }}>
+                  <Text
+                    style={[
+                      theme.typography.label,
+                      { color: theme.colors.textSecondary, paddingHorizontal: 16, marginBottom: 8 },
+                    ]}
+                  >
+                    {cat}
+                  </Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={[styles.servicesGridContainer, { flexWrap: 'nowrap', marginTop: 0, paddingBottom: 4 }]}
+                   keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+                    {catServices.map((s: any) => {
+                      const isSelected = selectedService?._id === s._id;
+                      const visual = getServiceVisual(s.name, isDark);
+                      const hasDiscount = Boolean(s.discount && s.discount > 0);
 
-                  {/* Service Visual Box */}
-                  <View style={[styles.gridIconCircle, { backgroundColor: visual.bg, overflow: 'hidden' }]}>
-                    {s.imageUrl || s.image ? (
-                      <Image
-                        source={{ uri: s.imageUrl || s.image }}
-                        style={{ width: '100%', height: '100%', borderRadius: 24 }}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <Ionicons name={visual.icon} size={28} color={visual.color} />
-                    )}
-                  </View>
+                      return (
+                        <WaterServiceBox
+                          key={s._id}
+                          rippleColor={visual.color}
+                          style={[
+                            styles.serviceGridCard,
+                            {
+                              width: SERVICE_CARD_WIDTH,
+                              backgroundColor: isSelected
+                                ? (isDark ? 'rgba(6, 182, 212, 0.18)' : 'rgba(6, 182, 212, 0.12)')
+                                : (isDark ? 'rgba(20, 24, 28, 0.62)' : 'rgba(255, 255, 255, 0.68)'),
+                              borderColor: isSelected
+                                ? theme.colors.primary
+                                : (isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(6, 182, 212, 0.22)'),
+                              borderWidth: isSelected ? 1.5 : 1,
+                            },
+                          ]}
+                          onPress={() => {
+                            setSelectedService(s);
+                            setServiceDropdownOpen(false);
+                          }}
+                        >
+                          {hasDiscount ? (
+                            <View style={[styles.gridDiscountBadge, { backgroundColor: theme.colors.successBg }]}>
+                              <Text style={[styles.gridDiscountText, { color: theme.colors.success }]}>
+                                {s.discount}%
+                              </Text>
+                            </View>
+                          ) : null}
 
-                  {/* Service Name & Subtitle */}
-                  <View style={styles.serviceTextGroup}>
-                    <Text
-                      style={[
-                        styles.gridServiceName,
-                        {
-                          color: isSelected ? theme.colors.primary : theme.colors.textPrimary,
-                          fontWeight: '700',
-                        },
-                      ]}
-                      numberOfLines={2}
-                    >
-                      {s.name}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.gridServiceTagline,
-                        { color: theme.colors.textSecondary },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {tagline}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
+                          <View style={[styles.gridIconCircle, { backgroundColor: visual.bg, overflow: 'hidden' }]}>
+                            {s.imageUrl || s.image ? (
+                              <Image
+                                source={{ uri: s.imageUrl || s.image }}
+                                style={{ width: '100%', height: '100%', borderRadius: 24 }}
+                                resizeMode="cover"
+                              />
+                            ) : (
+                              <Ionicons name={visual.icon} size={30} color={visual.color} />
+                            )}
+                          </View>
+
+                          <View style={styles.serviceTextGroup}>
+                            <Text
+                              style={[
+                                styles.gridServiceName,
+                                {
+                                  color: isSelected ? theme.colors.primary : theme.colors.textPrimary,
+                                  fontWeight: '700',
+                                },
+                              ]}
+                              numberOfLines={2}
+                            >
+                              {s.name}
+                            </Text>
+                          </View>
+                        </WaterServiceBox>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
               );
             })}
           </View>
@@ -1293,7 +1341,7 @@ export default function HomeScreen({ navigation }: Props) {
           </View>
 
           {/* 2. Blue Exact Location Banner ("Use current location") */}
-          <View style={[styles.currentLocationBanner, { backgroundColor: isDark ? '#082836' : '#0284C7' }]}>
+          <View style={[styles.currentLocationBanner, { backgroundColor: isDark ? theme.colors.surfaceElevated : '#0284C7' }]}>
             <View style={styles.currentLocationPinCircle}>
               <Ionicons name="location-sharp" size={18} color="#FFFFFF" />
             </View>
@@ -1317,7 +1365,7 @@ export default function HomeScreen({ navigation }: Props) {
           </View>
 
           {/* Scrollable Content: Saved Addresses & Branches List */}
-          <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
             {/* 3. Saved Addresses Section */}
             {savedAddresses.length > 0 && !locationSearchQuery ? (
               <View style={styles.modalSection}>
@@ -1630,26 +1678,51 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   serviceGridCard: {
-    height: 162,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 6,
-    paddingTop: 16,
-    paddingBottom: 14,
-    position: 'relative',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  gridIconCircle: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    height: 120,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 12,
+    position: 'relative',
+  },
+  gridIconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stickySearchWrap: {
+    paddingTop: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  catStrip: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    gap: 18,
+  },
+  catItem: {
+    alignItems: 'center',
+    minWidth: 58,
+  },
+  catIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  catLabel: {
+    fontSize: 11.5,
+    marginTop: 5,
+  },
+  catActiveBar: {
+    height: 2.5,
+    width: '80%',
+    borderRadius: 2,
+    marginTop: 5,
   },
   serviceTextGroup: {
     alignItems: 'center',

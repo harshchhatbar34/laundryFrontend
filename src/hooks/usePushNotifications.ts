@@ -53,7 +53,7 @@ export function usePushNotifications({ onNotificationTap }: Options = {}) {
       const NotificationsMod = require('expo-notifications');
       notificationListener.current = NotificationsMod.addNotificationReceivedListener(
         (notification: any) => {
-          console.log('[Push] Received in foreground:', notification.request.content.title);
+          if (__DEV__) console.log('[Push] Received in foreground:', notification.request.content.title);
         }
       );
     } catch {}
@@ -63,7 +63,7 @@ export function usePushNotifications({ onNotificationTap }: Options = {}) {
       const NotificationsMod = require('expo-notifications');
       responseListener.current = NotificationsMod.addNotificationResponseReceivedListener(
         (response: any) => {
-          console.log('[Push] Tapped:', response.notification.request.content);
+          if (__DEV__) console.log('[Push] Tapped:', response.notification.request.content);
           onNotificationTap?.(response.notification);
         }
       );

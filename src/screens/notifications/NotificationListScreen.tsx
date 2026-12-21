@@ -84,12 +84,12 @@ export default function NotificationListScreen({ navigation }: Props) {
   const fetch = useCallback(async () => {
     try {
       const res = await getNotifications();
-      console.log('[Notifications] Raw response:', JSON.stringify(res?.data)?.slice(0, 500));
+      if (__DEV__) console.log('[Notifications] Raw response:', JSON.stringify(res?.data)?.slice(0, 500));
       if (res?.data) {
         const list = Array.isArray(res.data) ? res.data : res.data.notifications || [];
         setNotifications(list);
       }
-    } catch (e) { console.log(e); }
+    } catch (e) { if (__DEV__) console.log(e); }
   }, []);
 
   useFocusEffect(useCallback(() => { fetch(); }, [fetch]));

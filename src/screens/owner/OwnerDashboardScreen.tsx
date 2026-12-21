@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import ScreenWrapper from '../../components/ui/ScreenWrapper';
 import Card from '../../components/ui/Card';
 import FadeSlideIn from '../../animations/FadeSlideIn';
+import CenteredLoader from '../../components/ui/CenteredLoader';
 import { useTheme } from '../../theme/ThemeContext';
 import { getStats, getBranches } from '../../api/owner';
 import { formatPrice } from '../../utils/helpers';
@@ -40,18 +41,21 @@ StatCard.displayName = 'StatCard';
 export default function OwnerDashboardScreen({ navigation }: Props) {
   const { theme } = useTheme();
   const [stats, setStats] = useState<any>(null);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const statsRef = useRef(stats);
   statsRef.current = stats;
 
   const fetchStats = useCallback(async (isSilent = false) => {
     try {
-      const res = await getStats(undefined, isSilent ? { hideLoader: true } : undefined);
+      const res = await getStats(undefined, isSilent ? { hideLoader: true } : { showLoader: true });
       if (res?.data) {
         setStats(res.data.stats || res.data);
       }
     } catch (e) {
       console.log(e);
+    } finally {
+      setInitialLoading(false);
     }
   }, []);
 
@@ -68,6 +72,14 @@ export default function OwnerDashboardScreen({ navigation }: Props) {
   );
 
   const onRefresh = async () => { setRefreshing(true); await fetchStats(false); setRefreshing(false); };
+
+  if (initialLoading && !stats) {
+    return (
+      <ScreenWrapper>
+        <CenteredLoader message="Loading dashboard..." />
+      </ScreenWrapper>
+    );
+  }
 
   return (
     <ScreenWrapper>
