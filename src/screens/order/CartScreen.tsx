@@ -65,6 +65,7 @@ export default function CartScreen({ route, navigation }: Props) {
   const [availableOffers, setAvailableOffers] = useState<any[]>([]);
   const [loadingOffers, setLoadingOffers] = useState(false);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const [expandedOfferId, setExpandedOfferId] = useState<string | null>(null);
   const [addressId, setAddressId] = useState<string | null>(null);
   const [selectedAddress, setSelectedAddress] = useState<any>(null);
   const [resolvedBranch, setResolvedBranch] = useState<any>(null);
@@ -197,6 +198,44 @@ export default function CartScreen({ route, navigation }: Props) {
       setLoadingOffers(false);
     }
   };
+
+  useEffect(() => {
+    if (subtotal <= 0) return;
+    let active = true;
+    getCustomerOffers({ subtotal })
+      .then((res) => {
+        if (active && res?.data?.offers) {
+          setAvailableOffers(res.data.offers);
+        }
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [subtotal]);
+
+  const handleAddItemsNav = () => {
+    setOffersDrawerVisible(false);
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      (navigation as any).navigate('Home');
+    }
+  };
+
+  const getOfferSaveLabel = (offer: any) => {
+    if (offer.type === 'percentage') {
+      return offer.maxDiscount ? `up to ₹${offer.maxDiscount}` : `${offer.value}% OFF`;
+    }
+    return `up to ₹${offer.value}`;
+  };
+
+  const getOfferNeedAmount = (offer: any) => {
+    if (offer.amountNeeded > 0) return offer.amountNeeded;
+    if (offer.minOrderAmount > subtotal) return offer.minOrderAmount - subtotal;
+    return 0;
+  };
+
+  const unlockedCount = availableOffers.filter((o) => o.isEligible).length;
+  const topOffers = availableOffers.slice(0, 2);
 
   const handlePlaceOrder = async () => {
     if (cart.length === 0) {
@@ -461,19 +500,23 @@ export default function CartScreen({ route, navigation }: Props) {
             </TouchableOpacity>
           )}
 
-          {/* 4. Special Offers / Coupon Card */}
-          {appliedCoupon ? (
-            <Card padding="medium" style={{ marginBottom: 16, borderRadius: 18, borderColor: theme.colors.success, borderWidth: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          {/* 4. Savings & Rewards / Best Offer Card */}
+          <View style={styles.savingsSectionHeader}>
+            <View style={[styles.sectionHairline, { backgroundColor: theme.colors.border }]} />
+            <Text style={[styles.savingsSectionTitle, { color: theme.colors.textSecondary }]}>Savings & Rewards</Text>
+            <View style={[styles.sectionHairline, { backgroundColor: theme.colors.border }]} />
+          </View>
+
+          <Card padding="medium" style={{ marginBottom: 16, borderRadius: 18 }}>
+            {appliedCoupon ? (
+              <View style={[styles.appliedBannerBox, { backgroundColor: theme.colors.successBg, borderColor: theme.colors.success + '50' }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 }}>
-                  <View style={[styles.offerCircleIcon, { backgroundColor: theme.colors.successBg }]}>
-                    <Ionicons name="pricetag" size={18} color={theme.colors.success} />
-                  </View>
-                  <View style={{ marginLeft: 10, flex: 1 }}>
+                  <Ionicons name="checkmark-circle" size={20} color={theme.colors.success} />
+                  <View style={{ marginLeft: 8, flex: 1 }}>
                     <Text style={[theme.typography.label, { color: theme.colors.textPrimary, fontWeight: '700' }]}>
                       {appliedCoupon.code} Applied
                     </Text>
-                    <Text style={[theme.typography.caption, { color: theme.colors.success, marginTop: 1 }]}>
+                    <Text style={[theme.typography.caption, { color: theme.colors.success }]}>
                       You saved {formatPrice(appliedDiscount)} with this offer
                     </Text>
                   </View>
@@ -482,47 +525,121 @@ export default function CartScreen({ route, navigation }: Props) {
                   <Text style={[theme.typography.labelSmall, { color: theme.colors.error, fontWeight: '700' }]}>REMOVE</Text>
                 </TouchableOpacity>
               </View>
-            </Card>
-          ) : (
-            <Card padding="medium" style={{ marginBottom: 16, borderRadius: 18 }}>
-              <TouchableOpacity onPress={openOffersDrawer} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                  <View style={[styles.offerCircleIcon, { backgroundColor: theme.colors.primaryBg }]}>
-                    <Ionicons name="gift-outline" size={18} color={theme.colors.primary} />
-                  </View>
-                  <View style={{ marginLeft: 10, flex: 1 }}>
-                    <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>Special offers for you</Text>
-                    <Text style={[theme.typography.caption, { color: theme.colors.textSecondary }]}>Tap to view eligible coupons</Text>
-                  </View>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={theme.colors.primary} />
+            ) : null}
+
+            <View style={styles.bestOfferHeader}>
+              <Text style={[theme.typography.label, { color: theme.colors.textPrimary, fontWeight: '700' }]}>
+                Best Offer
+              </Text>
+              <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, fontWeight: '600' }]}>
+                {unlockedCount}/{availableOffers.length} Unlocked
+              </Text>
+            </View>
+
+            {topOffers.length === 0 ? (
+              <TouchableOpacity onPress={openOffersDrawer} style={styles.emptyOfferInline}>
+                <Ionicons name="pricetag-outline" size={16} color={theme.colors.primary} />
+                <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginLeft: 8, flex: 1 }]}>
+                  Have a coupon code? Tap to apply
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />
               </TouchableOpacity>
-              <View style={styles.couponInputRow}>
-                <TextInput
-                  style={[styles.couponInput, { borderColor: theme.colors.border, color: theme.colors.textPrimary, backgroundColor: theme.colors.inputBg }]}
-                  placeholder="ENTER COUPON CODE"
-                  placeholderTextColor={theme.colors.textMuted}
-                  value={couponInput}
-                  onChangeText={setCouponInput}
-                  autoCapitalize="characters"
-                />
-                <TouchableOpacity
-                  onPress={() => handleApplyCoupon()}
-                  disabled={validatingCoupon || !couponInput.trim()}
-                  style={[
-                    styles.couponApplyBtn,
-                    { backgroundColor: theme.colors.primary, opacity: validatingCoupon || !couponInput.trim() ? 0.6 : 1 }
-                  ]}
-                >
-                  {validatingCoupon ? (
-                    <ActivityIndicator size="small" color={theme.colors.textInverse} />
-                  ) : (
-                    <Text style={[theme.typography.labelSmall, { color: theme.colors.textInverse, fontWeight: '700' }]}>APPLY</Text>
-                  )}
-                </TouchableOpacity>
-              </View>
-            </Card>
-          )}
+            ) : (
+              topOffers.map((offer) => {
+                const need = getOfferNeedAmount(offer);
+                const isCurrent = appliedCoupon?.code === offer.code;
+                const progress = offer.minOrderAmount > 0 ? Math.min(1, subtotal / offer.minOrderAmount) : 1;
+                return (
+                  <View
+                    key={offer._id || offer.code}
+                    style={[
+                      styles.miniTicket,
+                      { borderColor: isCurrent ? theme.colors.success : theme.colors.border, backgroundColor: theme.colors.surface },
+                    ]}
+                  >
+                    {/* Ticket Side Notches */}
+                    <View style={[styles.ticketNotchLeft, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]} />
+                    <View style={[styles.ticketNotchRight, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]} />
+
+                    <View style={styles.miniTicketTop}>
+                      <View style={styles.miniTicketCodeGroup}>
+                        <View style={styles.offTagBadge}>
+                          <Ionicons name="pricetag" size={12} color="#1D4ED8" />
+                        </View>
+                        <View style={[styles.dashedCodeBox, { borderColor: theme.colors.border }]}>
+                          <Text style={[styles.dashedCodeText, { color: theme.colors.textPrimary }]}>{offer.code}</Text>
+                        </View>
+                      </View>
+                      <Text style={[styles.miniTicketSave, { color: theme.colors.textPrimary }]}>
+                        Save {getOfferSaveLabel(offer)}
+                      </Text>
+                    </View>
+
+                    <View style={styles.miniTicketBottom}>
+                      <View style={styles.miniTicketStatusRow}>
+                        <Ionicons
+                          name={offer.isEligible ? 'lock-open-outline' : 'lock-closed-outline'}
+                          size={14}
+                          color={offer.isEligible ? theme.colors.success : theme.colors.textMuted}
+                        />
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            theme.typography.caption,
+                            {
+                              color: offer.isEligible ? theme.colors.success : theme.colors.textSecondary,
+                              marginLeft: 6,
+                              flex: 1,
+                            },
+                          ]}
+                        >
+                          {offer.isEligible
+                            ? (offer.message || 'Unlocked! Ready to apply')
+                            : need > 0
+                            ? `Add Items worth ₹${need.toFixed(0)} to unlock`
+                            : (offer.message || 'Not eligible')}
+                        </Text>
+                      </View>
+
+                      {isCurrent ? (
+                        <TouchableOpacity onPress={handleRemoveCoupon} style={[styles.miniActionBtn, { borderColor: theme.colors.success }]}>
+                          <Text style={[styles.miniActionText, { color: theme.colors.success }]}>Applied</Text>
+                        </TouchableOpacity>
+                      ) : offer.isEligible ? (
+                        <TouchableOpacity
+                          onPress={() => handleApplyCoupon(offer.code)}
+                          disabled={validatingCoupon}
+                          style={[styles.miniActionBtn, { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }]}
+                        >
+                          <Text style={[styles.miniActionText, { color: '#FFF' }]}>Apply</Text>
+                        </TouchableOpacity>
+                      ) : (
+                        <TouchableOpacity
+                          onPress={handleAddItemsNav}
+                          style={[styles.miniActionBtn, { borderColor: theme.colors.error }]}
+                        >
+                          <Text style={[styles.miniActionText, { color: theme.colors.error }]}>Add Items</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+
+                    {!offer.isEligible && offer.minOrderAmount > 0 ? (
+                      <View style={[styles.unlockProgressTrack, { backgroundColor: theme.colors.borderLight }]}>
+                        <View style={[styles.unlockProgressFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: theme.colors.textSecondary }]} />
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })
+            )}
+
+            <TouchableOpacity onPress={openOffersDrawer} style={styles.viewAllOffersBtn} activeOpacity={0.7}>
+              <Text style={[theme.typography.labelSmall, { color: theme.colors.textPrimary, fontWeight: '700' }]}>
+                View all {availableOffers.length} offers
+              </Text>
+              <Ionicons name="chevron-forward" size={15} color={theme.colors.textPrimary} style={{ marginLeft: 3 }} />
+            </TouchableOpacity>
+          </Card>
 
           {/* 5. Bill Summary */}
           <Card padding="medium" style={{ borderRadius: 18 }}>
@@ -619,24 +736,76 @@ export default function CartScreen({ route, navigation }: Props) {
         </View>
       ) : null}
 
-      {/* Offers & Coupons Modal */}
+      {/* Full-Screen Coupons Page Modal */}
       <Modal
         visible={offersDrawerVisible}
         animationType="slide"
-        transparent
+        transparent={false}
         onRequestClose={() => setOffersDrawerVisible(false)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: theme.colors.surface }]}>
-            <View style={styles.modalHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Ionicons name="gift-outline" size={22} color={theme.colors.primary} />
-                <Text style={[theme.typography.h3, { color: theme.colors.textPrimary, marginLeft: 8 }]}>Available Offers</Text>
-              </View>
-              <TouchableOpacity onPress={() => setOffersDrawerVisible(false)} hitSlop={theme.hitSlop}>
-                <Ionicons name="close" size={24} color={theme.colors.textPrimary} />
+        <ScreenWrapper edges={['top', 'bottom']}>
+          {/* Header */}
+          <View style={[styles.couponsHeader, { borderBottomColor: theme.colors.borderLight }]}>
+            <TouchableOpacity onPress={() => setOffersDrawerVisible(false)} style={styles.zBackBtn} hitSlop={theme.hitSlop}>
+              <Ionicons name="arrow-back" size={22} color={theme.colors.textPrimary} />
+            </TouchableOpacity>
+            <View style={{ marginLeft: 8, flex: 1 }}>
+              <Text style={[theme.typography.h3, { color: theme.colors.textPrimary }]}>Coupons</Text>
+              <Text style={[theme.typography.caption, { color: theme.colors.textSecondary }]}>
+                Your cart value {formatPrice(subtotal)} + Charges
+              </Text>
+            </View>
+          </View>
+
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+          >
+            {/* Have an offer code? */}
+            <Text style={[theme.typography.label, { color: theme.colors.textPrimary, fontWeight: '700', marginBottom: 8 }]}>
+              Have an offer code?
+            </Text>
+            <View style={[styles.offerInputBox, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
+              <TextInput
+                style={[styles.offerCodeInput, { color: theme.colors.textPrimary }]}
+                placeholder="Type offer code here..."
+                placeholderTextColor={theme.colors.textMuted}
+                value={couponInput}
+                onChangeText={setCouponInput}
+                autoCapitalize="characters"
+              />
+              <TouchableOpacity
+                onPress={() => handleApplyCoupon()}
+                disabled={validatingCoupon || !couponInput.trim()}
+                style={[
+                  styles.offerInputApplyBtn,
+                  {
+                    backgroundColor: couponInput.trim() ? theme.colors.primary : theme.colors.surfaceVariant,
+                    opacity: validatingCoupon ? 0.6 : 1,
+                  },
+                ]}
+              >
+                {validatingCoupon ? (
+                  <ActivityIndicator size="small" color="#FFF" />
+                ) : (
+                  <Text
+                    style={[
+                      theme.typography.labelSmall,
+                      { color: couponInput.trim() ? '#FFF' : theme.colors.textMuted, fontWeight: '700' },
+                    ]}
+                  >
+                    Apply
+                  </Text>
+                )}
               </TouchableOpacity>
             </View>
+
+            <Text style={[theme.typography.label, { color: theme.colors.textPrimary, fontWeight: '700', marginTop: 20, marginBottom: 12 }]}>
+              Offers
+            </Text>
 
             {loadingOffers ? (
               <View style={{ padding: 40, alignItems: 'center' }}>
@@ -653,70 +822,100 @@ export default function CartScreen({ route, navigation }: Props) {
                 </Text>
               </View>
             ) : (
-              <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-                {availableOffers.map((offer) => {
-                  const isCurrent = appliedCoupon?.code === offer.code;
-                  return (
+              availableOffers.map((offer) => {
+                const offerId = String(offer._id || offer.code);
+                const isCurrent = appliedCoupon?.code === offer.code;
+                const isExpanded = expandedOfferId === offerId;
+                const need = getOfferNeedAmount(offer);
+                const desc =
+                  offer.description ||
+                  offer.title ||
+                  (offer.type === 'percentage'
+                    ? `${offer.value}% Off${offer.minOrderAmount > 0 ? ` on orders worth ₹${offer.minOrderAmount} or more` : ''}`
+                    : `₹${offer.value} Off${offer.minOrderAmount > 0 ? ` on orders worth ₹${offer.minOrderAmount} or more` : ''}`);
+
+                return (
+                  <View key={offerId} style={styles.couponTicketWrapper}>
                     <View
-                      key={offer._id || offer.code}
                       style={[
-                        styles.offerItemCard,
-                        { borderColor: isCurrent ? theme.colors.success : theme.colors.border, backgroundColor: theme.colors.surface }
+                        styles.couponTicketCard,
+                        {
+                          backgroundColor: theme.colors.surface,
+                          borderColor: isCurrent ? theme.colors.success : theme.colors.borderLight,
+                        },
                       ]}
                     >
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <View style={{ flex: 1, marginRight: 8 }}>
-                          <View style={styles.offerBadgeRow}>
-                            <View style={[styles.codePill, { backgroundColor: theme.colors.primaryBg || '#EEF2FF' }]}>
-                              <Text style={[theme.typography.labelSmall, { color: theme.colors.primary, fontWeight: '700' }]}>
-                                {offer.code}
-                              </Text>
-                            </View>
-                            {offer.category === 'welcome' && (
-                              <View style={[styles.typePill, { backgroundColor: '#FEF3C7' }]}>
-                                <Text style={{ color: '#D97706', fontSize: 10, fontWeight: '700' }}>WELCOME</Text>
-                              </View>
-                            )}
-                            {offer.category === 'cart' && (
-                              <View style={[styles.typePill, { backgroundColor: '#EDE9FE' }]}>
-                                <Text style={{ color: '#7C3AED', fontSize: 10, fontWeight: '700' }}>ORDER</Text>
-                              </View>
-                            )}
-                            {offer.category === 'product' && (
-                              <View style={[styles.typePill, { backgroundColor: '#DCFCE7' }]}>
-                                <Text style={{ color: '#16A34A', fontSize: 10, fontWeight: '700' }}>SERVICE</Text>
-                              </View>
-                            )}
+                      {/* Left Side */}
+                      <View style={styles.couponTicketLeft}>
+                        <View style={styles.miniTicketCodeGroup}>
+                          <View style={styles.offTagBadge}>
+                            <Ionicons name="pricetag" size={12} color="#1D4ED8" />
                           </View>
-
-                          <Text style={[theme.typography.label, { color: theme.colors.textPrimary, marginTop: 6 }]}>
-                            {offer.title || (offer.type === 'percentage' ? `${offer.value}% OFF` : `₹${offer.value} FLAT OFF`)}
-                          </Text>
-                          {offer.description ? (
-                            <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}>
-                              {offer.description}
-                            </Text>
-                          ) : null}
-
-                          <Text
-                            style={[
-                              theme.typography.caption,
-                              {
-                                color: offer.isEligible ? theme.colors.success : (theme.colors.warning || '#D97706'),
-                                marginTop: 4,
-                                fontWeight: '600',
-                              }
-                            ]}
-                          >
-                            {offer.message || (offer.isEligible ? 'Eligible for this order' : 'Not eligible')}
-                          </Text>
+                          <View style={[styles.dashedCodeBox, { borderColor: theme.colors.border }]}>
+                            <Text style={[styles.dashedCodeText, { color: theme.colors.textPrimary }]}>{offer.code}</Text>
+                          </View>
                         </View>
 
+                        <Text style={[theme.typography.bodySmall, { color: theme.colors.textSecondary, marginTop: 10, lineHeight: 18 }]}>
+                          {desc}
+                        </Text>
+
+                        <TouchableOpacity
+                          onPress={() => setExpandedOfferId(isExpanded ? null : offerId)}
+                          style={styles.moreDetailsBtn}
+                        >
+                          <Text style={[theme.typography.caption, { color: theme.colors.primary, fontWeight: '700' }]}>
+                            {isExpanded ? 'Hide details' : 'More details'}
+                          </Text>
+                          <Ionicons
+                            name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                            size={13}
+                            color={theme.colors.primary}
+                            style={{ marginLeft: 3 }}
+                          />
+                        </TouchableOpacity>
+
+                        {isExpanded ? (
+                          <View style={[styles.detailsExpandBox, { borderTopColor: theme.colors.borderLight }]}>
+                            <Text style={[theme.typography.caption, { color: theme.colors.textSecondary }]}>
+                              • {offer.message || (offer.isEligible ? 'Eligible for this order' : 'Minimum order or condition not met')}
+                            </Text>
+                            {offer.maxDiscount ? (
+                              <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}>
+                                • Max discount cap: ₹{offer.maxDiscount}
+                              </Text>
+                            ) : null}
+                            {offer.minOrderAmount > 0 ? (
+                              <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}>
+                                • Minimum subtotal: ₹{offer.minOrderAmount}
+                              </Text>
+                            ) : null}
+                          </View>
+                        ) : null}
+                      </View>
+
+                      {/* Vertical Dashed Divider */}
+                      <View style={[styles.ticketDashedDivider, { borderColor: theme.colors.border }]} />
+
+                      {/* Right Side */}
+                      <View style={styles.couponTicketRight}>
+                        <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, textAlign: 'center' }]}>
+                          Save
+                        </Text>
+                        <Text style={[styles.ticketRightSaveVal, { color: theme.colors.textPrimary }]}>
+                          {getOfferSaveLabel(offer)}
+                        </Text>
+                        <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, textAlign: 'center', marginBottom: 10 }]}>
+                          with this offer
+                        </Text>
+
                         {isCurrent ? (
-                          <TouchableOpacity onPress={handleRemoveCoupon} style={styles.offerAppliedBtn}>
-                            <Ionicons name="checkmark-circle" size={16} color={theme.colors.success} />
-                            <Text style={[theme.typography.labelSmall, { color: theme.colors.success, marginLeft: 4, fontWeight: '700' }]}>
-                              APPLIED
+                          <TouchableOpacity
+                            onPress={handleRemoveCoupon}
+                            style={[styles.ticketApplyBtn, { backgroundColor: theme.colors.successBg, borderColor: theme.colors.success, borderWidth: 1 }]}
+                          >
+                            <Text style={[theme.typography.labelSmall, { color: theme.colors.success, fontWeight: '700' }]}>
+                              Applied
                             </Text>
                           </TouchableOpacity>
                         ) : (
@@ -724,26 +923,45 @@ export default function CartScreen({ route, navigation }: Props) {
                             onPress={() => handleApplyCoupon(offer.code)}
                             disabled={!offer.isEligible || validatingCoupon}
                             style={[
-                              styles.offerApplyBtn,
+                              styles.ticketApplyBtn,
                               {
-                                backgroundColor: offer.isEligible ? theme.colors.primary : theme.colors.border,
-                                opacity: offer.isEligible ? 1 : 0.6,
-                              }
+                                backgroundColor: offer.isEligible ? theme.colors.primary : theme.colors.surfaceVariant,
+                                opacity: offer.isEligible ? 1 : 0.7,
+                              },
                             ]}
                           >
-                            <Text style={[theme.typography.labelSmall, { color: offer.isEligible ? '#FFF' : theme.colors.textMuted, fontWeight: '700' }]}>
-                              APPLY
+                            <Text
+                              style={[
+                                theme.typography.labelSmall,
+                                { color: offer.isEligible ? '#FFF' : theme.colors.textMuted, fontWeight: '700' },
+                              ]}
+                            >
+                              Apply
                             </Text>
                           </TouchableOpacity>
                         )}
                       </View>
                     </View>
-                  );
-                })}
-              </ScrollView>
+
+                    {/* Dark Bottom Unlock Strip when locked */}
+                    {!offer.isEligible ? (
+                      <View style={styles.lockedStrip}>
+                        <Text style={styles.lockedStripText} numberOfLines={1}>
+                          {need > 0 ? `Add Items worth ₹${need.toFixed(0)} to unlock` : (offer.message || 'Offer locked')}
+                        </Text>
+                        {need > 0 ? (
+                          <TouchableOpacity onPress={handleAddItemsNav}>
+                            <Text style={styles.lockedStripLink}>Add Items</Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })
             )}
-          </View>
-        </View>
+          </ScrollView>
+        </ScreenWrapper>
       </Modal>
     </ScreenWrapper>
   );
@@ -792,13 +1010,42 @@ const styles = StyleSheet.create({
   couponApplyBtn: { marginLeft: 8, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
   viewOffersBtn: { flexDirection: 'row', alignItems: 'center', paddingTop: 4 },
   removeCouponBtn: { paddingHorizontal: 8, paddingVertical: 4 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, maxHeight: '80%' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  offerItemCard: { borderWidth: 1, borderRadius: 12, padding: 14, marginBottom: 10 },
-  offerBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  codePill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#C7D2FE', borderStyle: 'dashed' },
-  typePill: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  offerApplyBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 8 },
-  offerAppliedBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 6 },
+  savingsSectionHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 10 },
+  sectionHairline: { flex: 1, height: StyleSheet.hairlineWidth },
+  savingsSectionTitle: { fontSize: 12, fontWeight: '600' },
+  appliedBannerBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 10, borderRadius: 12, borderWidth: 1, marginBottom: 12 },
+  bestOfferHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  emptyOfferInline: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
+  miniTicket: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 10, position: 'relative', overflow: 'hidden' },
+  ticketNotchLeft: { position: 'absolute', left: -7, top: '50%', marginTop: -6, width: 12, height: 12, borderRadius: 6, borderWidth: 1 },
+  ticketNotchRight: { position: 'absolute', right: -7, top: '50%', marginTop: -6, width: 12, height: 12, borderRadius: 6, borderWidth: 1 },
+  miniTicketTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  miniTicketCodeGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  offTagBadge: { width: 24, height: 24, borderRadius: 6, backgroundColor: '#DBEAFE', alignItems: 'center', justifyContent: 'center' },
+  dashedCodeBox: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderStyle: 'dashed' },
+  dashedCodeText: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.6 },
+  miniTicketSave: { fontSize: 13.5, fontWeight: '700' },
+  miniTicketBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  miniTicketStatusRow: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+  miniActionBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, borderWidth: 1 },
+  miniActionText: { fontSize: 12, fontWeight: '700' },
+  unlockProgressTrack: { height: 3, borderRadius: 2, marginTop: 10, overflow: 'hidden' },
+  unlockProgressFill: { height: '100%', borderRadius: 2 },
+  viewAllOffersBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingTop: 6 },
+  couponsHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  offerInputBox: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, paddingLeft: 14, paddingRight: 6, paddingVertical: 6 },
+  offerCodeInput: { flex: 1, fontSize: 14, fontWeight: '600', paddingVertical: 6 },
+  offerInputApplyBtn: { paddingHorizontal: 16, paddingVertical: 9, borderRadius: 8 },
+  couponTicketWrapper: { marginBottom: 14 },
+  couponTicketCard: { flexDirection: 'row', borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
+  couponTicketLeft: { flex: 1, padding: 14 },
+  moreDetailsBtn: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
+  detailsExpandBox: { marginTop: 8, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  ticketDashedDivider: { width: 1, borderLeftWidth: 1, borderStyle: 'dashed', marginVertical: 12 },
+  couponTicketRight: { width: 118, padding: 12, alignItems: 'center', justifyContent: 'center' },
+  ticketRightSaveVal: { fontSize: 15, fontWeight: '800', textAlign: 'center', marginVertical: 2 },
+  ticketApplyBtn: { width: '100%', paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
+  lockedStrip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#22252A', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, marginTop: -4 },
+  lockedStripText: { color: '#FFFFFF', fontSize: 12, fontWeight: '500', flex: 1, marginRight: 8 },
+  lockedStripLink: { color: '#FFFFFF', fontSize: 12, fontWeight: '700', textDecorationLine: 'underline' },
 });

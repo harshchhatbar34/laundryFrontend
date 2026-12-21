@@ -31,6 +31,7 @@ import { showToast } from '../../store/slices/uiSlice';
 import {
   getOwnerOffers,
   createOwnerOffer,
+  updateOwnerOffer,
   toggleOwnerOffer,
   deleteOwnerOffer,
   OfferData,
@@ -77,6 +78,8 @@ export default function OwnerOffersScreen({ navigation }: Props) {
   const [formServiceId, setFormServiceId] = useState('');
   const [formServiceName, setFormServiceName] = useState('');
   const [formImageUrl, setFormImageUrl] = useState('');
+  const [formIsBannerOffer, setFormIsBannerOffer] = useState(false);
+  const [formShowInOffers, setFormShowInOffers] = useState(true);
 
   const fetchOffers = useCallback(async (category = activeTab, silent = false) => {
     try {
@@ -169,6 +172,8 @@ export default function OwnerOffersScreen({ navigation }: Props) {
         setFormServiceName(services[0].name);
       }
     }
+    setFormIsBannerOffer(false);
+    setFormShowInOffers(true);
     setBuilderVisible(true);
   };
 
@@ -212,6 +217,26 @@ export default function OwnerOffersScreen({ navigation }: Props) {
       dispatch(showToast({ type: 'success', message: `Offer ${offer.code} ${val ? 'activated' : 'paused'}` }));
     } catch (e: any) {
       dispatch(showToast({ type: 'error', message: e?.response?.data?.message || 'Failed to update offer' }));
+    }
+  };
+
+  const handleToggleVisibility = async (offer: any) => {
+    const nextVal = offer.showInOffers === false;
+    try {
+      await updateOwnerOffer(offer._id, { showInOffers: nextVal });
+      setOffers((prev) =>
+        prev.map((o) => (o._id === offer._id ? { ...o, showInOffers: nextVal } : o))
+      );
+      dispatch(
+        showToast({
+          type: 'success',
+          message: nextVal
+            ? `${offer.code} is now visible in customer offers`
+            : `${offer.code} hidden from customer offers list`,
+        })
+      );
+    } catch (e: any) {
+      dispatch(showToast({ type: 'error', message: e?.response?.data?.message || 'Failed to update visibility' }));
     }
   };
 
@@ -267,6 +292,10 @@ export default function OwnerOffersScreen({ navigation }: Props) {
       dispatch(showToast({ type: 'warning', message: 'Please select a service for product offer' }));
       return;
     }
+    if (formIsBannerOffer && !formImageUrl) {
+      dispatch(showToast({ type: 'warning', message: 'Please upload a banner image for Banner Offer' }));
+      return;
+    }
 
     try {
       setSaving(true);
@@ -282,8 +311,10 @@ export default function OwnerOffersScreen({ navigation }: Props) {
         applicableFirstOrders: formCategory === 'welcome' ? Number(formFirstOrders) || 1 : undefined,
         serviceId: formCategory === 'product' ? formServiceId : null,
         serviceName: formCategory === 'product' ? formServiceName : null,
-        imageUrl: formCategory === 'cart' ? formImageUrl : null,
+        imageUrl: formIsBannerOffer ? formImageUrl : null,
         isActive: true,
+        isBannerOffer: formIsBannerOffer,
+        showInOffers: formShowInOffers,
       };
 
       const res = await createOwnerOffer(payload);
@@ -453,16 +484,41 @@ export default function OwnerOffersScreen({ navigation }: Props) {
                 >
                   {/* Top Bar: Category Badge & Controls */}
                   <View style={styles.cardHeader}>
-                    <View style={[styles.categoryBadge, { backgroundColor: badgeBg }]}>
-                      <Ionicons
-                        name={isWelcome ? 'gift' : isCart ? 'cart' : 'shirt'}
-                        size={13}
-                        color={badgeColor}
-                      />
-                      <Text style={[styles.categoryBadgeText, { color: badgeColor }]}>{badgeLabel}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={[styles.categoryBadge, { backgroundColor: badgeBg }]}>
+                        <Ionicons
+                          name={isWelcome ? 'gift' : isCart ? 'cart' : 'shirt'}
+                          size={13}
+                          color={badgeColor}
+                        />
+                        <Text style={[styles.categoryBadgeText, { color: badgeColor }]}>{badgeLabel}</Text>
+                      </View>
+                      {offer.isBannerOffer ? (
+                        <View style={[styles.categoryBadge, { backgroundColor: 'rgba(245, 158, 11, 0.14)' }]}>
+                          <Ionicons name="image-outline" size={12} color="#D97706" />
+                          <Text style={[styles.categoryBadgeText, { color: '#D97706' }]}>Banner</Text>
+                        </View>
+                      ) : null}
+                      {offer.showInOffers === false ? (
+                        <View style={[styles.categoryBadge, { backgroundColor: theme.colors.surfaceVariant }]}>
+                          <Ionicons name="eye-off-outline" size={12} color={theme.colors.textSecondary} />
+                          <Text style={[styles.categoryBadgeText, { color: theme.colors.textSecondary }]}>Hidden</Text>
+                        </View>
+                      ) : null}
                     </View>
 
                     <View style={styles.cardControls}>
+                      <TouchableOpacity
+                        onPress={() => handleToggleVisibility(offer)}
+                        style={styles.deleteIconBtn}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Ionicons
+                          name={offer.showInOffers === false ? 'eye-off-outline' : 'eye-outline'}
+                          size={18}
+                          color={offer.showInOffers === false ? theme.colors.textMuted : theme.colors.primary}
+                        />
+                      </TouchableOpacity>
                       <Toggle
                         value={Boolean(offer.isActive)}
                         onValueChange={(val) => handleToggle(offer, val)}
@@ -596,6 +652,8 @@ export default function OwnerOffersScreen({ navigation }: Props) {
           setFormMaxDiscount('');
           setFormMinOrderAmount('');
           setFormImageUrl('');
+          setFormIsBannerOffer(false);
+          setFormShowInOffers(true);
           setBuilderVisible(true);
         }}
         style={[
@@ -726,8 +784,8 @@ export default function OwnerOffersScreen({ navigation }: Props) {
               </View>
 
               {/* 3. Discount Type & Value */}
-              <View style={styles.formRow}>
-                <View style={{ flex: 1, marginRight: 8 }}>
+              <View style={[styles.formRow, { alignItems: 'flex-end' }]}>
+                <View style={{ flex: 1, marginRight: 8, marginBottom: 16 }}>
                   <Text style={[theme.typography.labelSmall, { color: theme.colors.textSecondary, marginBottom: 6 }]}>
                     Discount Type
                   </Text>
@@ -790,7 +848,7 @@ export default function OwnerOffersScreen({ navigation }: Props) {
 
                 <View style={{ flex: 1, marginLeft: formType === 'percentage' ? 8 : 0 }}>
                   <Input
-                    label="Min Order Subtotal (₹)"
+                    label="Min Order (₹)"
                     value={formMinOrderAmount}
                     onChangeText={setFormMinOrderAmount}
                     keyboardType="numeric"
@@ -842,11 +900,24 @@ export default function OwnerOffersScreen({ navigation }: Props) {
                 </View>
               )}
 
-              {/* 7. Cart: Upload Banner for Home Top Bar */}
-              {formCategory === 'cart' && (
-                <View style={{ marginTop: 6, marginBottom: 16 }}>
+              {/* 7. Banner Offer Toggle (before Show in Customer Offers) */}
+              <View style={[styles.visibilityRow, { backgroundColor: theme.colors.surfaceVariant, borderColor: theme.colors.borderLight }]}>
+                <View style={{ flex: 1, marginRight: 12 }}>
+                  <Text style={[theme.typography.labelSmall, { color: theme.colors.textPrimary, fontWeight: '700' }]}>
+                    Banner Offer
+                  </Text>
+                  <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}>
+                    Show this offer image in the Home page top banner
+                  </Text>
+                </View>
+                <Toggle value={formIsBannerOffer} onValueChange={setFormIsBannerOffer} />
+              </View>
+
+              {/* Upload Banner Image (when Banner Offer is enabled) */}
+              {formIsBannerOffer && (
+                <View style={{ marginTop: 10, marginBottom: 6 }}>
                   <Text style={[theme.typography.labelSmall, { color: theme.colors.textSecondary, marginBottom: 6 }]}>
-                    Upload Banner Image (Displayed on Home Top Bar)
+                    Upload Banner Image *
                   </Text>
                   {formImageUrl ? (
                     <View style={styles.bannerImgWrap}>
@@ -878,6 +949,19 @@ export default function OwnerOffersScreen({ navigation }: Props) {
                   )}
                 </View>
               )}
+
+              {/* 8. Show in Customer Offers */}
+              <View style={[styles.visibilityRow, { backgroundColor: theme.colors.surfaceVariant, borderColor: theme.colors.borderLight }]}>
+                <View style={{ flex: 1, marginRight: 12 }}>
+                  <Text style={[theme.typography.labelSmall, { color: theme.colors.textPrimary, fontWeight: '700' }]}>
+                    Show in Customer Offers
+                  </Text>
+                  <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, marginTop: 2 }]}>
+                    Off = hidden from list; usable only if customer types the code
+                  </Text>
+                </View>
+                <Toggle value={formShowInOffers} onValueChange={setFormShowInOffers} />
+              </View>
 
               {/* Action Buttons */}
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
@@ -1054,6 +1138,15 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
+  },
+  visibilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginTop: 6,
   },
   tabsWrapper: {
     marginBottom: 14,

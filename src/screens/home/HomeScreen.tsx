@@ -166,6 +166,18 @@ export default function HomeScreen({ navigation }: Props) {
   const hasNavigatedNoticeRef = useRef(false);
   const lastScrollYRef = useRef(0);
   const [offerBanners, setOfferBanners] = useState<any[]>([]);
+  const [activeBannerIndex, setActiveBannerIndex] = useState(0);
+  const bannerScrollRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (offerBanners.length <= 1) return;
+    const timer = setInterval(() => {
+      const nextIndex = (activeBannerIndex + 1) % offerBanners.length;
+      bannerScrollRef.current?.scrollTo({ x: nextIndex * SCREEN_WIDTH, animated: true });
+      setActiveBannerIndex(nextIndex);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [activeBannerIndex, offerBanners.length]);
 
   const handleMainScroll = useCallback((e: any) => {
     const y = e.nativeEvent.contentOffset.y;
@@ -874,19 +886,28 @@ export default function HomeScreen({ navigation }: Props) {
           </TouchableOpacity>
         ) : null}
 
-        {/* ── Cart Discount Banners (Home Top Bar) ── */}
+        {/* ── Home Hero Offer Banners Carousel ── */}
         {offerBanners && offerBanners.length > 0 ? (
           <View style={styles.offerBannersWrapper}>
             <ScrollView
+              ref={bannerScrollRef}
               horizontal
               pagingEnabled
+              decelerationRate="fast"
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.offerBannersScroll}
-             keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+              onMomentumScrollEnd={(e) => {
+                const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+                if (idx >= 0 && idx < offerBanners.length) {
+                  setActiveBannerIndex(idx);
+                }
+              }}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+            >
               {offerBanners.map((b: any, idx: number) => (
                 <TouchableOpacity
                   key={b._id || idx}
-                  activeOpacity={0.9}
+                  activeOpacity={0.92}
                   onPress={async () => {
                     await Clipboard.setStringAsync(b.code);
                     dispatch(
@@ -899,30 +920,23 @@ export default function HomeScreen({ navigation }: Props) {
                   style={styles.offerBannerCard}
                 >
                   <Image source={{ uri: b.imageUrl }} style={styles.offerBannerImg} resizeMode="cover" />
-                  <LinearGradient
-                    colors={['transparent', 'rgba(0,0,0,0.75)']}
-                    style={styles.offerBannerOverlay}
-                  />
-                  <View style={styles.offerBannerContent}>
-                    <View style={styles.offerBadgePill}>
-                      <Ionicons name="pricetag" size={11} color="#FFF" />
-                      <Text style={styles.offerBadgeCode}>{b.code}</Text>
-                      <Text style={styles.offerBadgeDiscount}>
-                        {b.value}{b.type === 'percentage' ? '% OFF' : '₹ OFF'}
-                      </Text>
-                    </View>
-                    <Text style={styles.offerBannerTitle} numberOfLines={1}>
-                      {b.title || 'Special Laundry Discount'}
-                    </Text>
-                    {b.description ? (
-                      <Text style={styles.offerBannerSubtitle} numberOfLines={1}>
-                        {b.description}
-                      </Text>
-                    ) : null}
-                  </View>
                 </TouchableOpacity>
               ))}
             </ScrollView>
+
+            {offerBanners.length > 1 ? (
+              <View style={styles.bannerDotsRow}>
+                {offerBanners.map((_: any, idx: number) => (
+                  <View
+                    key={idx}
+                    style={[
+                      styles.bannerDot,
+                      idx === activeBannerIndex ? styles.bannerDotActive : styles.bannerDotInactive,
+                    ]}
+                  />
+                ))}
+              </View>
+            ) : null}
           </View>
         ) : null}
 
@@ -2286,69 +2300,39 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   offerBannersWrapper: {
-    marginTop: 10,
+    marginTop: 8,
     marginBottom: 4,
-  },
-  offerBannersScroll: {
-    paddingHorizontal: 16,
-    gap: 12,
+    position: 'relative',
   },
   offerBannerCard: {
-    width: 280,
-    height: 130,
-    borderRadius: 14,
+    width: SCREEN_WIDTH,
+    height: 185,
     overflow: 'hidden',
-    position: 'relative',
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
   },
   offerBannerImg: {
     width: '100%',
     height: '100%',
   },
-  offerBannerOverlay: {
-    ...StyleSheet.absoluteFill as any,
-  },
-  offerBannerContent: {
+  bannerDotsRow: {
     position: 'absolute',
     bottom: 10,
-    left: 12,
-    right: 12,
-  },
-  offerBadgePill: {
+    left: 0,
+    right: 0,
     flexDirection: 'row',
+    justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#10B981',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
-    marginBottom: 4,
-    gap: 4,
+    gap: 6,
   },
-  offerBadgeCode: {
-    color: '#FFF',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+  bannerDot: {
+    height: 6,
+    borderRadius: 3,
   },
-  offerBadgeDiscount: {
-    color: '#D1FAE5',
-    fontSize: 10,
-    fontWeight: '700',
+  bannerDotActive: {
+    width: 16,
+    backgroundColor: '#FFFFFF',
   },
-  offerBannerTitle: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  offerBannerSubtitle: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 11,
-    fontWeight: '500',
-    marginTop: 1,
+  bannerDotInactive: {
+    width: 6,
+    backgroundColor: 'rgba(255,255,255,0.5)',
   },
 });

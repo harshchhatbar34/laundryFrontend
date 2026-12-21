@@ -18,6 +18,8 @@ export interface OfferData {
   maxUsage?: number | null;
   expiresAt?: string | null;
   isActive?: boolean;
+  isBannerOffer?: boolean;
+  showInOffers?: boolean;
 }
 
 // ── Owner Offer Operations ──────────────────────────────────────────
