@@ -1,0 +1,14 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../laundryBackend"
+		}
+	],
+	"settings": {
+		"java.import.gradle.enabled": false,
+		"gradle.nestedProjects": false
+	}
+}

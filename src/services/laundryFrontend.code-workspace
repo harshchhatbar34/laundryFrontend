@@ -1,0 +1,17 @@
+{
+	"folders": [
+		{
+			"path": "../.."
+		},
+		{
+			"path": "../../../laundryBackend"
+		},
+		{
+			"path": "../../../../work/cloudkitchenbackend"
+		},
+		{
+			"path": "../../../../work/cloudkitchenfrontend"
+		}
+	],
+	"settings": {}
+}
