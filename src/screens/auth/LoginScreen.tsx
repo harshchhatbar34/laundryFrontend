@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, Image, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform, StyleSheet, TouchableWithoutFeedback, Keyboard } from 'react-native';
+import { View, Text, Image, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useDispatch } from 'react-redux';
 import ScreenWrapper from '../../components/ui/ScreenWrapper';
@@ -78,22 +78,20 @@ export default function LoginScreen({ navigation }: Props) {
           bounces={false}
           showsVerticalScrollIndicator={false}
         >
-          <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-            <View style={{ flex: 1 }}>
-              <View style={styles.header}>
-                <Image
-                  source={require('../../../assets/washking-logo.png')}
-                  style={styles.logoImg}
-                  resizeMode="contain"
-                />
-                <Text style={[styles.appTitle, { color: theme.colors.textPrimary }]}>
-                  WASH<Text style={{ color: theme.colors.primary }}>KING</Text>
-                </Text>
-                <View style={[styles.titleAccent, { backgroundColor: theme.colors.primary }]} />
-                <Text style={[styles.tagline, { color: theme.colors.textSecondary }]}>
-                  Fresh • Clean • Premium Laundry Experience
-                </Text>
-              </View>
+          <View style={styles.header}>
+            <Image
+              source={require('../../../assets/washking-logo.png')}
+              style={styles.logoImg}
+              resizeMode="contain"
+            />
+            <Text style={[styles.appTitle, { color: theme.colors.textPrimary }]}>
+              WASH<Text style={{ color: theme.colors.primary }}>KING</Text>
+            </Text>
+            <View style={[styles.titleAccent, { backgroundColor: theme.colors.primary }]} />
+            <Text style={[styles.tagline, { color: theme.colors.textSecondary }]}>
+              Fresh • Clean • Premium Laundry Experience
+            </Text>
+          </View>
 
           <View style={[styles.form, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
             <Text style={[theme.typography.h2, { color: theme.colors.textPrimary, marginBottom: 4 }]}>Welcome back</Text>
@@ -158,8 +156,6 @@ export default function LoginScreen({ navigation }: Props) {
               </Text>
             </TouchableOpacity>
           </View>
-          </View>
-        </TouchableWithoutFeedback>
         </ScrollView>
       </KeyboardAvoidingView>
     </ScreenWrapper>

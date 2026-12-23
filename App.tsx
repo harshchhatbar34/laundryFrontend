@@ -1,4 +1,5 @@
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
 import { Provider } from 'react-redux';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
@@ -29,7 +30,14 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function App() {
   console.log('[STARTUP] App component rendering');
-  const [fontsLoaded, setFontsLoaded] = React.useState(false);
+  const [fontsLoaded, setFontsLoaded] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
+
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+    const timer = setTimeout(() => setSplashDone(true), 2400);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     async function loadFonts() {
@@ -55,18 +63,22 @@ export default function App() {
     loadFonts();
   }, []);
 
-  const onLayoutRootView = useCallback(async () => {
-    if (fontsLoaded) {
-      await SplashScreen.hideAsync().catch(() => {});
-    }
-  }, [fontsLoaded]);
-
-  if (!fontsLoaded) return null;
+  if (!fontsLoaded || !splashDone) {
+    return (
+      <View style={styles.splashOverlay}>
+        <Image
+          source={require('./assets/splash.gif')}
+          style={styles.splashImage}
+          resizeMode="contain"
+        />
+      </View>
+    );
+  }
 
   return (
     <ErrorBoundary>
       <Provider store={store}>
-        <SafeAreaProvider onLayout={onLayoutRootView}>
+        <SafeAreaProvider>
           <ThemeProvider>
             <AppNavigator />
             <GlobalOverlay />
@@ -76,3 +88,16 @@ export default function App() {
     </ErrorBoundary>
   );
 }
+
+const styles = StyleSheet.create({
+  splashOverlay: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  splashImage: {
+    width: '100%',
+    height: '100%',
+  },
+});

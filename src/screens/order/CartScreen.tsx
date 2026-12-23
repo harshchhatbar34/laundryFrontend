@@ -13,6 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector, useDispatch } from 'react-redux';
 import * as Location from 'expo-location';
 import { showToast } from '../../store/slices/uiSlice';
@@ -40,6 +41,7 @@ type Props = NativeStackScreenProps<HomeStackParamList, 'Cart'>;
 
 export default function CartScreen({ route, navigation }: Props) {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const dispatch = useDispatch<AppDispatch>();
   const cart = useSelector((s: RootState) => s.orders.cart);
   const reduxSelectedBranch = useSelector((s: RootState) => s.orders.selectedBranch);
@@ -328,7 +330,7 @@ export default function CartScreen({ route, navigation }: Props) {
         <CenteredLoader message="Loading cart..." />
       ) : (
         <ScrollView
-          contentContainerStyle={{ padding: 16, paddingBottom: 170 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 170 + insets.bottom }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
          keyboardDismissMode="on-drag">
@@ -679,7 +681,17 @@ export default function CartScreen({ route, navigation }: Props) {
         </ScrollView>
       )}
       {Boolean(cart.length > 0) ? (
-        <View style={[styles.bottomBar, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border }, theme.shadows.lg as any]}>
+        <View
+          style={[
+            styles.bottomBar,
+            {
+              backgroundColor: theme.colors.surface,
+              borderTopColor: theme.colors.border,
+              paddingBottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 24 : 14) + 6,
+            },
+            theme.shadows.lg as any,
+          ]}
+        >
           {walletBalance > 0 ? (
             <TouchableOpacity
               activeOpacity={0.75}

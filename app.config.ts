@@ -2,7 +2,7 @@ import { ExpoConfig, ConfigContext } from 'expo/config';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: config.name || 'LaundroFlow',
+  name: config.name || 'WashKing',
   slug: config.slug || 'mobile',
   plugins: [...(config.plugins || []), 'expo-secure-store'],
   android: {

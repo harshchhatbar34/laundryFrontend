@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   View, Text, Image, ScrollView, TouchableOpacity,
   KeyboardAvoidingView, Platform, StyleSheet,
-  TouchableWithoutFeedback, Keyboard,
 } from 'react-native';
 import { useDispatch } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
@@ -110,23 +109,21 @@ export default function RegisterScreen({ navigation, route }: Props) {
           bounces={false}
           showsVerticalScrollIndicator={false}
         >
-          <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-            <View style={{ flex: 1 }}>
-              {/* Header */}
-              <View style={styles.header}>
-                <Image
-                  source={require('../../../assets/washking-logo.png')}
-                  style={styles.logoImg}
-                  resizeMode="contain"
-                />
-                <Text style={[styles.appTitle, { color: theme.colors.textPrimary }]}>
-                  WASH<Text style={{ color: theme.colors.primary }}>KING</Text>
-                </Text>
-                <View style={[styles.titleAccent, { backgroundColor: theme.colors.primary }]} />
-                <Text style={[styles.tagline, { color: theme.colors.textSecondary }]}>
-                  Create your {APP_NAME} account
-                </Text>
-              </View>
+          {/* Header */}
+          <View style={styles.header}>
+            <Image
+              source={require('../../../assets/washking-logo.png')}
+              style={styles.logoImg}
+              resizeMode="contain"
+            />
+            <Text style={[styles.appTitle, { color: theme.colors.textPrimary }]}>
+              WASH<Text style={{ color: theme.colors.primary }}>KING</Text>
+            </Text>
+            <View style={[styles.titleAccent, { backgroundColor: theme.colors.primary }]} />
+            <Text style={[styles.tagline, { color: theme.colors.textSecondary }]}>
+              Create your {APP_NAME} account
+            </Text>
+          </View>
 
               <View style={[styles.form, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
 
@@ -167,8 +164,6 @@ export default function RegisterScreen({ navigation, route }: Props) {
                   </Text>
                 </TouchableOpacity>
               </View>
-            </View>
-          </TouchableWithoutFeedback>
         </ScrollView>
       </KeyboardAvoidingView>
     </ScreenWrapper>

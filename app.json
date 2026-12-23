@@ -13,7 +13,7 @@
     },
     "orientation": "portrait",
     "scheme": "laundroflow",
-    "icon": "./assets/logo.png",
+    "icon": "./assets/washking-logo.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
@@ -29,7 +29,7 @@
     "android": {
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/logo.png",
+        "foregroundImage": "./assets/washking-logo.png",
         "backgroundColor": "#ffffff"
       },
       "softwareKeyboardLayoutMode": "pan",
@@ -71,7 +71,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/logo.png",
+          "icon": "./assets/washking-logo.png",
           "color": "#6366F1",
           "sounds": [],
           "mode": "production"
