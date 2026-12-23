@@ -133,7 +133,7 @@ export default function AppNavigator() {
 
   const linking = {
     prefixes: [
-      'laundroflow://',
+      'washking://',
       'https://laundry-backend-eta.vercel.app',
     ],
     config: {

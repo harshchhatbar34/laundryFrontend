@@ -79,8 +79,6 @@ export default function FloatingPillTabBar({ state, descriptors, navigation, ins
 
   const bottom = Platform.OS === 'android' ? Math.max(insets.bottom, 12) : Math.max(insets.bottom, 14);
 
-  if (state.routes[state.index]?.name === 'Cart') return null;
-
   return (
     <Animated.View
       pointerEvents={tabBarHidden ? 'none' : 'auto'}

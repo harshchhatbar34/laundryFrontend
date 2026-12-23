@@ -9,7 +9,7 @@ if (Platform.OS === 'android' && !__DEV__) {
   try {
     const Notifications = require('expo-notifications');
     Notifications.setNotificationChannelAsync('default', {
-      name: 'LaundroFlow',
+      name: 'WashKing',
       importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#6366F1',

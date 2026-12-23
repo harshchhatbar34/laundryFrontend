@@ -77,7 +77,7 @@ export async function geocodeAddress(address: string): Promise<Coords | null> {
     try {
       const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(address)}&format=json&limit=1&countrycodes=in`;
       const res = await axios.get(url, {
-        headers: { 'User-Agent': 'LaundroFlow-App/1.0' },
+        headers: { 'User-Agent': 'WashKing-App/1.0' },
         timeout: 3500,
       });
       const result = res.data?.[0];

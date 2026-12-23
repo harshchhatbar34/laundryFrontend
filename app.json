@@ -12,28 +12,28 @@
       "fallbackToCacheTimeout": 0
     },
     "orientation": "portrait",
-    "scheme": "laundroflow",
-    "icon": "./assets/washking-logo.png",
+    "scheme": "washking",
+    "icon": "./assets/app-icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.laundroflow.app",
+      "bundleIdentifier": "com.washking.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "UIBackgroundModes": [
           "remote-notification"
         ],
-        "NSLocationWhenInUseUsageDescription": "LaundroFlow uses your location to find the nearest laundry branches and pin shop coordinates."
+        "NSLocationWhenInUseUsageDescription": "WashKing uses your location to find the nearest laundry branches and pin shop coordinates."
       }
     },
     "android": {
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/washking-logo.png",
+        "foregroundImage": "./assets/app-icon.png",
         "backgroundColor": "#ffffff"
       },
       "softwareKeyboardLayoutMode": "pan",
-      "package": "com.laundroflow.app",
+      "package": "com.washking.app",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
@@ -71,7 +71,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/washking-logo.png",
+          "icon": "./assets/app-icon.png",
           "color": "#6366F1",
           "sounds": [],
           "mode": "production"

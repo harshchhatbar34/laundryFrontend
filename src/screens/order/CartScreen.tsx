@@ -330,7 +330,7 @@ export default function CartScreen({ route, navigation }: Props) {
         <CenteredLoader message="Loading cart..." />
       ) : (
         <ScrollView
-          contentContainerStyle={{ padding: 16, paddingBottom: 170 + insets.bottom }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 110 + insets.bottom }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
          keyboardDismissMode="on-drag">
@@ -533,9 +533,11 @@ export default function CartScreen({ route, navigation }: Props) {
               <Text style={[theme.typography.label, { color: theme.colors.textPrimary, fontWeight: '700' }]}>
                 Best Offer
               </Text>
-              <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, fontWeight: '600' }]}>
-                {unlockedCount}/{availableOffers.length} Unlocked
-              </Text>
+              {availableOffers.length > 0 ? (
+                <Text style={[theme.typography.caption, { color: theme.colors.textSecondary, fontWeight: '600' }]}>
+                  {unlockedCount}/{availableOffers.length} Unlocked
+                </Text>
+              ) : null}
             </View>
 
             {topOffers.length === 0 ? (
@@ -635,17 +637,19 @@ export default function CartScreen({ route, navigation }: Props) {
               })
             )}
 
-            <TouchableOpacity onPress={openOffersDrawer} style={styles.viewAllOffersBtn} activeOpacity={0.7}>
-              <Text style={[theme.typography.labelSmall, { color: theme.colors.textPrimary, fontWeight: '700' }]}>
-                View all {availableOffers.length} offers
-              </Text>
-              <Ionicons name="chevron-forward" size={15} color={theme.colors.textPrimary} style={{ marginLeft: 3 }} />
-            </TouchableOpacity>
+            {availableOffers.length > 0 ? (
+              <TouchableOpacity onPress={openOffersDrawer} style={styles.viewAllOffersBtn} activeOpacity={0.7}>
+                <Text style={[theme.typography.labelSmall, { color: theme.colors.textPrimary, fontWeight: '700' }]}>
+                  View all {availableOffers.length} offers
+                </Text>
+                <Ionicons name="chevron-forward" size={15} color={theme.colors.textPrimary} style={{ marginLeft: 3 }} />
+              </TouchableOpacity>
+            ) : null}
           </Card>
 
-          {/* 5. Bill Summary */}
+          {/* 5. Unified Bill Summary & Checkout Card */}
           <Card padding="medium" style={{ borderRadius: 18 }}>
-            <Text style={[theme.typography.label, { color: theme.colors.textPrimary, marginBottom: 10 }]}>Bill Summary</Text>
+            <Text style={[theme.typography.label, { color: theme.colors.textPrimary, marginBottom: 12 }]}>Bill Summary</Text>
             <View style={styles.priceRow}>
               <Text style={[theme.typography.body, { color: theme.colors.textSecondary }]}>Subtotal</Text>
               <Text style={[theme.typography.body, { color: theme.colors.textPrimary }]}>{formatPrice(subtotal)}</Text>
@@ -677,42 +681,28 @@ export default function CartScreen({ route, navigation }: Props) {
                 <Text style={[theme.typography.caption, { color: theme.colors.error }]}>{deliveryEval.reason}</Text>
               </View>
             ) : null}
-          </Card>
-        </ScrollView>
-      )}
-      {Boolean(cart.length > 0) ? (
-        <View
-          style={[
-            styles.bottomBar,
-            {
-              backgroundColor: theme.colors.surface,
-              borderTopColor: theme.colors.border,
-              paddingBottom: Math.max(insets.bottom, Platform.OS === 'ios' ? 24 : 14) + 6,
-            },
-            theme.shadows.lg as any,
-          ]}
-        >
-          {walletBalance > 0 ? (
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={() => setUseWallet(!useWallet)}
-              style={[styles.walletStrip, { borderBottomColor: theme.colors.divider }]}
-            >
-              <Text style={[theme.typography.caption, { color: theme.colors.textSecondary }]}>
-                Wallet Balance: <Text style={{ color: theme.colors.textPrimary, fontWeight: '700' }}>{formatPrice(walletBalance)}</Text>
-              </Text>
-              <Text style={[theme.typography.caption, { color: useWallet ? theme.colors.success : theme.colors.primary, fontWeight: '700' }]}>
-                {useWallet ? 'Applied ✓' : 'Use Wallet ›'}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
 
-          <View style={styles.checkoutRow}>
-            <View style={{ flex: 1, marginRight: 12 }}>
-              <Text style={[styles.payLabel, { color: theme.colors.textMuted }]}>PAY ON DELIVERY</Text>
-              <Text style={[theme.typography.label, { color: theme.colors.textPrimary, marginTop: 1 }]} numberOfLines={1}>
-                Cash / UPI
-              </Text>
+            {walletBalance > 0 ? (
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={() => setUseWallet(!useWallet)}
+                style={[styles.walletStrip, { borderBottomColor: theme.colors.divider, borderTopColor: theme.colors.divider, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, marginTop: 4 }]}
+              >
+                <Text style={[theme.typography.caption, { color: theme.colors.textSecondary }]}>
+                  Wallet Balance: <Text style={{ color: theme.colors.textPrimary, fontWeight: '700' }}>{formatPrice(walletBalance)}</Text>
+                </Text>
+                <Text style={[theme.typography.caption, { color: useWallet ? theme.colors.success : theme.colors.primary, fontWeight: '700' }]}>
+                  {useWallet ? 'Applied ✓' : 'Use Wallet ›'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+
+            <View style={[styles.totalDividerRow, { borderTopColor: theme.colors.divider }]}>
+              <View>
+                <Text style={[theme.typography.label, { color: theme.colors.textPrimary }]}>To Pay</Text>
+                <Text style={[theme.typography.caption, { color: theme.colors.textMuted }]}>Pay on Delivery · Cash / UPI</Text>
+              </View>
+              <Text style={[theme.typography.h3, { color: theme.colors.textPrimary }]}>{formatPrice(total)}</Text>
             </View>
 
             <TouchableOpacity
@@ -720,33 +710,27 @@ export default function CartScreen({ route, navigation }: Props) {
               onPress={handlePlaceOrder}
               disabled={loading || !deliveryEval.deliverable}
               style={[
-                styles.placeOrderBtn,
+                styles.placeOrderFullBtn,
                 {
                   backgroundColor: !deliveryEval.deliverable ? theme.colors.disabled : theme.colors.primary,
                   opacity: loading ? 0.75 : 1,
                 },
               ]}
             >
-              <View style={{ marginRight: 14 }}>
-                <Text style={[styles.placeTotal, { color: theme.colors.textInverse }]}>
-                  {formatPrice(total)}
-                </Text>
-                <Text style={[styles.placeTotalSub, { color: theme.colors.textInverse }]}>TOTAL</Text>
-              </View>
               {loading ? (
                 <ActivityIndicator size="small" color={theme.colors.textInverse} />
               ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={[styles.placeActionText, { color: theme.colors.textInverse }]}>
-                    {!deliveryEval.deliverable ? 'Out of Range' : 'Place Order'}
+                    {!deliveryEval.deliverable ? 'Out of Range' : `Place Order  •  ${formatPrice(total)}`}
                   </Text>
-                  <Ionicons name="caret-forward" size={14} color={theme.colors.textInverse} style={{ marginLeft: 4 }} />
+                  <Ionicons name="arrow-forward" size={16} color={theme.colors.textInverse} style={{ marginLeft: 8 }} />
                 </View>
               )}
             </TouchableOpacity>
-          </View>
-        </View>
-      ) : null}
+          </Card>
+        </ScrollView>
+      )}
 
       {/* Full-Screen Coupons Page Modal */}
       <Modal
@@ -1004,6 +988,8 @@ const styles = StyleSheet.create({
   checkoutRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   payLabel: { fontSize: 10, fontWeight: '700', letterSpacing: 0.6 },
   placeOrderBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
+  totalDividerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12, marginTop: 8, marginBottom: 14, borderTopWidth: StyleSheet.hairlineWidth },
+  placeOrderFullBtn: { paddingVertical: 14, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   placeTotal: { fontSize: 14, fontWeight: '800', lineHeight: 16 },
   placeTotalSub: { fontSize: 9.5, fontWeight: '700', opacity: 0.85, letterSpacing: 0.5 },
   offerCircleIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },

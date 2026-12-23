@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "261106791037",
-    "project_id": "laundryflow-9d3b7",
-    "storage_bucket": "laundryflow-9d3b7.firebasestorage.app"
+    "project_number": "55851276727",
+    "project_id": "washking-2c810",
+    "storage_bucket": "washking-2c810.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:261106791037:android:e9419a79a123798b09f714",
+        "mobilesdk_app_id": "1:55851276727:android:abe17a168cf60bbdceb032",
         "android_client_info": {
-          "package_name": "com.laundroflow.app"
+          "package_name": "com.washking.app"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBTQG_lm1yRVkkIC0O7Id12cacPB5zMOnE"
+          "current_key": "AIzaSyDYELtSJStQ_Sa-xSaMh4D0S914IzyhAMs"
         }
       ],
       "services": {

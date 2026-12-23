@@ -198,7 +198,7 @@ export async function searchPlaces(
         ? `&viewbox=${userCoords.longitude - 0.5},${userCoords.latitude + 0.5},${userCoords.longitude + 0.5},${userCoords.latitude - 0.5}&bounded=0`
         : '';
       const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&addressdetails=1&limit=6&countrycodes=in${viewbox}`;
-      const res = await fetch(url, { headers: { 'User-Agent': 'LaundroFlowApp/1.0' } });
+      const res = await fetch(url, { headers: { 'User-Agent': 'WashKingApp/1.0' } });
       const data = await res.json();
       if (Array.isArray(data)) {
         for (const item of data) {
